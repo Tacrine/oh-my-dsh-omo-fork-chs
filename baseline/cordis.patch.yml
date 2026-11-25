@@ -373,15 +373,21 @@
 #   B. writable execution (sisyphus-junior, hephaestus, sisyphus): A plus todo and present.
 #   C. vision (multimodal-looker): fs (write/edit off) + compaction only.
 #
-# No preset mounts `delegation`, `workflow-ptc`, `tool-workflow`, `tool-ralph`,
-# `tool-ask-user`, `command-goal`, `tool-goal`, `planning`/`plan-mode`, `tool-todo`
-# (except template B) or `present` (except template B) — that absence is the deny list.
+# Two presets mount `delegation` (with `workflow-ptc`, `tool-workflow`, `tool-ralph`)
+# plus `tool-ask-user` and `planning`/`plan-mode`: the main `omo-fork-chs` preset and
+# `omo-sisyphus`, the deep-work preset, which is the single two-identity superset. The
+# other subagent presets mount none of them; for those eight the absence is their deny
+# list. `command-goal` and `tool-goal` stay on the HOST plane for every preset, so their
+# absence here is architectural, not a deny decision; `tool-todo` and `present` appear
+# exactly in template B.
 #
-# The nine persona path anchors are unchanged verbatim: they moved from the removed
-# `persona:` field onto `dsh-persona`'s `prefix:`, which is the field 0.2.2 requires
-# for a persona that is not a deployment-wide default. `tools/lib/rewrites.mjs` still
-# counts exactly nine of them, so the port/verify rules and the baseline round trip
-# keep working without a rule change.
+# Persona rows are now split two ways: eight subagent presets still read their persona
+# through `dsh-persona`'s `prefix:` (the field 0.2.2 requires for a persona that is not a
+# deployment-wide default), while `omo-sisyphus` reads `personas/sisyphus.md` through this
+# package's own `./persona` plugin so it can swap to `prometheus.md` while `/plan` is
+# active. Eight `dsh-persona` rows remain, not nine. `tools/lib/rewrites.mjs` counts those
+# anchors, so the port/verify rules and the baseline round trip keep working without a
+# rule change once that count is re-pinned.
 
 - insert:
     - id: preset-omo-explore
@@ -850,13 +856,38 @@
         order: 107
         plugins:
           - id: persona
-            name: '@deepseek-ai/dsh-persona'
+            name: '@local/dsh-preset-omo-fork-chs/persona'
             config:
-              prefix: !!js process.getBuiltinModule('node:fs').readFileSync(process.getBuiltinModule('node:url').fileURLToPath(new URL('./node_modules/@local/dsh-preset-omo-fork-chs/personas/sisyphus.md', baseUrl)), 'utf8')
+              default: 'sisyphus.md'
+              plan: 'prometheus.md'
+              suffix: Your working directory is the session workspace.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # Plan mode: plan state is per-agent by nature, so an entry-local realm is the
+          # correct lifetime. The `section` text is byte-identical to the main preset's.
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |-
+                    You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode.
+
+                    Plan-mode mechanics (the planning doctrine itself lives in your persona):
+
+                    - The tool catalog stays the same across modes for request-cache stability. Seeing a tool is never permission to call it.
+                    - Do not use todo_write to track this planning phase; the plan belongs in exit_plan_mode.
+                    - Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer.
+                    - When the plan is decision-complete, call exit_plan_mode with the complete plan markdown starting with a `#` title. Make exit_plan_mode the only and final tool call in that assistant response.
+                    - Do not paste the final plan as a plain reply, and do not ask "should I proceed?" through prose or ask_user_question.
+                    - If review rejects the plan, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually.
+                    - This mode never authorizes implementation. Implementation starts only in a separate worker session that the user starts after approving the plan.
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -910,6 +941,163 @@
                   tailChars: 1024
               - id: tool-gate
                 name: '@local/dsh-preset-omo-fork-chs/tool-gate'
+
+          # ── delegation and workflows ────────────────────────────────────────────────
+
+          # The `subagents` registry and its spawn/fork backends live in the HOST
+          # composition: the registry is a process singleton whose cross-session queries
+          # the api-proxy serves to the browser, and a provider name may only be
+          # registered once. This preset contributes the delegation TOOLS, which resolve
+          # that host registry.
+          #
+          # `workflows` is different — nothing outside an agent reads it — so every row
+          # that reaches it shares one entry-local realm here, and a consumer left
+          # outside would resolve a host registry this preset does not populate.
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              # `dsh-tool-subagent-control` registers the messaging, interruption AND child
+              # discovery tools (`send_message`, `interrupt_agent`, `list_agents`) from one
+              # mount. 0.2.2 no longer exports a `./list-agents` subpath, and a second mount
+              # of the same package here would register the same tool names twice.
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+
+              # Fork omits model selection so provider/model stay equal to the parent and
+              # the inherited history remains eligible for KV Cache reuse. This preset
+              # keeps fork continuable; parent and child inherit the same messaging tool,
+              # while the parent id and return guidance follow the inherited history.
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+                  backgroundMode: continuable
+
+              - id: tool-subagent-explore
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_explore
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-explore
+
+              - id: tool-subagent-librarian
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_librarian
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-librarian
+
+              - id: tool-subagent-oracle
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_oracle
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-oracle
+
+              - id: tool-subagent-momus
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_momus
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-momus
+
+              - id: tool-subagent-multimodal-looker
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_multimodal_looker
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-multimodal-looker
+
+              - id: tool-subagent-sisyphus-junior
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_sisyphus_junior
+                  backgroundMode: continuable
+                  maxDepth: 1
+                  agentPreset: omo-sisyphus-junior
+
+              - id: tool-subagent-metis
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_metis
+                  backgroundMode: continuable
+                  maxDepth: 3
+                  agentPreset: omo-metis
+
+              - id: tool-subagent-hephaestus
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_hephaestus
+                  backgroundMode: continuable
+                  maxDepth: 3
+                  agentPreset: omo-hephaestus
+
+              # Sisyphus 执行者：与通用 subagent 并存，子代理身份为 Sisyphus（sidecar personas/sisyphus.md）。
+              # continuable 与通用 subagent 一致。
+              - id: tool-subagent-sisyphus
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent_sisyphus
+                  backgroundMode: continuable
+                  maxDepth: 3
+                  agentPreset: omo-sisyphus
+
+              # Production dsh does not install these optional providers. Install the
+              # matching Bundle in this Profile and restart the Host, then copy this
+              # preset and remove `disabled` from the matching tool row. Host availability
+              # alone grants no tool.
+              - id: tool-subagent-codex
+                name: '@deepseek-ai/dsh-tool-subagent'
+                disabled: true
+                config:
+                  provider: codex
+                  toolName: subagent_codex
+                  backgroundMode: one-shot
+                  maxDepth: provider-managed
+
+              - id: tool-subagent-claude-code
+                name: '@deepseek-ai/dsh-tool-subagent'
+                disabled: true
+                config:
+                  provider: claude-code
+                  toolName: subagent_claude_code
+                  backgroundMode: one-shot
+                  maxDepth: provider-managed
+
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+
+              - id: tool-ralph
+                name: '@deepseek-ai/dsh-tool-ralph'
+                config:
+                  subagentProvider: spawn
+                  maxRounds: 64
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
 
 - insert:
     - id: preset-omo-multimodal-looker
