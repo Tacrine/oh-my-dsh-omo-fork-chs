@@ -61,8 +61,8 @@ function readPersona(file) {
  * @returns the configured suffix, matching the persona row this replaces.
  */
 export function apply(ctx, config) {
-  const atlas = readPersona('atlas.md')
-  const prometheus = readPersona('prometheus.md')
+  const atlas = readPersona(config?.default ?? 'atlas.md')
+  const prometheus = readPersona(config?.plan ?? 'prometheus.md')
 
   /**
    * Choose the prefix for one assembly: Prometheus while the session's plan
