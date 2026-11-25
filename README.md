@@ -5,7 +5,7 @@
 [![node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-blue)](#peer-模型)
 
 `oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
-patch 共 178 条 `- id:` 条目、958 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、25 条 peer 依赖。
+patch 共 198 条 `- id:` 条目、1146 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、25 条 peer 依赖。
 
 双身份：**Atlas** 是常驻指挥者，不亲自实现、验证或审查，只读计划、notepad 与证据并把工作单元委派给具名子代理；**Prometheus** 是规划 doctrine，会话进入 plan 模式（`/plan`）时身份在整个规划会话期间切换过去。
 插件 `plan-aware-persona.mjs` 占用唯一的 `deployment:persona-prefix` 槽位，每次装配时读 `plan` session projection 选文本；`planMode` service 刻意不注入，因为它在 `isolate: { planMode: true }` 的隔离 realm 内，外部注入解析不成功。
@@ -17,9 +17,9 @@ patch 共 178 条 `- id:` 条目、958 行，分属 10 个 preset 声明与 1 �
 | `cordis.patch.yml` | 已发布的 bundle patch：preset 声明（`id: preset-omo-fork-chs`、`config.id: omo-fork-chs`、`order: 11`）与 `plugins:` 列表，末尾一条根层 `caveman-autoload`。 |
 | `plan-aware-persona.mjs` | 真正的包入口（`index.js` 有意留空）：注册 plan-aware persona 前缀及其 suffix。以 `./persona` 导出。 |
 | `caveman-autoload.mjs` | 根层插件：注册 `caveman-ultra` skill 与一条 order 60 的提示段。以 `./caveman` 导出。 |
-| `tool-gate.mjs` | 工作区级 MCP 工具门禁，并注册随包的 `mcp-lazy-load` skill。以 `./tool-gate` 导出。 |
-| `personas/` | 11 个 persona 文件（已译简体中文）：主 preset 自读 `atlas.md` 与 `prometheus.md`，其余 9 个由子 preset 的 `dsh-persona` 条目读。 |
-| `skills/` | 两个 skill：`caveman-ultra/` 由 `caveman-autoload.mjs` 读，`mcp-lazy-load/` 由 `tool-gate.mjs` 注册。 |
+| `tool-gate.mjs` | 工作区级 MCP 工具门禁，并注册 2 个随包 skill：`mcp-lazy-load`（MCP 懒加载说明）与 `silent-execution`（沉默执行，仅按名手动加载）。技能名取自各 `SKILL.md` 的 front-matter。以 `./tool-gate` 导出。 |
+| `personas/` | 11 个 persona 文件（已译简体中文）：主 preset 与 `omo-sisyphus` 由本包 `./persona` 插件读（前者 `atlas.md`/`prometheus.md`，后者 `sisyphus.md`/`prometheus.md`），其余 8 个由子 preset 的 `dsh-persona` 条目读。 |
+| `skills/` | 3 个 skill：`caveman-ultra/` 由 `caveman-autoload.mjs` 读并每轮生效，`mcp-lazy-load/` 与 `silent-execution/` 由 `tool-gate.mjs` 注册、只进 catalog 按名加载。 |
 | `baseline/` | 移植前 patch 的冻结快照，附一份说明它能证明什么、不能证明什么的 sidecar。 |
 | `tools/`、`test/` | 移植/验证/baseline/包结构检查工具，与零依赖的 `node --test` 套件。 |
 | `LICENSE-MIT.md`、`LICENSE-SUL-1.0.md` | 前者是覆盖我们自己作品的 MIT 条款；后者是上游 Sustainable Use License 1.0 的逐字副本，覆盖上游衍生内容。 |
