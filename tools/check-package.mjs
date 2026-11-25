@@ -70,7 +70,7 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.4.4',
+  version: '0.5.0',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
@@ -86,7 +86,7 @@ const PERSONA_TABLE = [
   ['oracle.md', 7700],
   ['prometheus.md', 50028],
   ['sisyphus-junior.md', 4018],
-  ['sisyphus.md', 28690],
+  ['sisyphus.md', 30423],
 ]
 
 /** Every entry `files[]` must cover, and the bare name it must never contain. */
@@ -636,21 +636,23 @@ function main() {
   // A2: the exports that make the package mountable.
   const exports = manifest.exports ?? {}
   for (const key of ['.', './persona', './cordis.patch.yml', './package.json']) {
-    if (typeof exports[key] !== 'string') fail('A2', MANIFEST, `exports[${JSON.stringify(key)}] is missing; the nine persona anchors resolve <pkg>/package.json through createRequire and would throw ERR_PACKAGE_PATH_NOT_EXPORTED`)
+    if (typeof exports[key] !== 'string') fail('A2', MANIFEST, `exports[${JSON.stringify(key)}] is missing; the eight persona anchors resolve <pkg>/package.json through createRequire and would throw ERR_PACKAGE_PATH_NOT_EXPORTED`)
   }
   record('A2', MANIFEST, `exports keys: ${Object.keys(exports).join(', ')}`)
 
-  // A3: exactly one self-reference row.
+  // A3: exactly two self-reference rows — one per preset that mounts the persona plugin
+  // (the orchestrator preset and the deep-work preset).
   const selfReference = `name: '${packageName}/persona'`
   const selfReferences = countOf(patchText, selfReference)
-  if (selfReferences !== 1) fail('A3', PATCH, `found ${selfReferences} occurrences of ${JSON.stringify(selfReference)}, expected exactly 1`)
+  if (selfReferences !== 2) fail('A3', PATCH, `found ${selfReferences} occurrences of ${JSON.stringify(selfReference)}, expected exactly 2`)
   record('A3', PATCH, `${selfReferences} self-reference row(s)`)
 
-  // A4: exactly nine persona anchors, each naming a real, non-empty persona.
+  // A4: exactly eight persona anchors, each naming a real, non-empty persona. The deep-work
+  // preset reads its persona pair through the persona plugin instead, so it carries no anchor.
   const anchorPattern =
     /process\.getBuiltinModule\('node:path'\)\.join\(process\.getBuiltinModule\('node:path'\)\.dirname\(process\.getBuiltinModule\('node:module'\)\.createRequire\(baseUrl\)\.resolve\('([^']+)\/package\.json'\)\), 'personas', '([^']+)'\)/g
   const personaAnchors = [...patchText.matchAll(anchorPattern)].map((match) => ({ package: match[1], file: match[2] }))
-  if (personaAnchors.length !== 9) fail('A4', PATCH, `found ${personaAnchors.length} persona anchor expressions, expected exactly 9`)
+  if (personaAnchors.length !== 8) fail('A4', PATCH, `found ${personaAnchors.length} persona anchor expressions, expected exactly 8`)
   for (const anchor of personaAnchors) {
     if (anchor.package !== packageName) fail('A4', PATCH, `persona anchor for ${anchor.file} resolves ${JSON.stringify(anchor.package)}, expected ${JSON.stringify(packageName)}`)
     const personaPath = join(PERSONAS_DIR, anchor.file)
@@ -981,12 +983,12 @@ function main() {
 
   // A16: the patch's shape, counted as substrings because the rows are indented.
   const patchLines = patchText.split('\n').length - (patchText.endsWith('\n') ? 1 : 0)
-  if (patchLines !== 958) fail('A16', PATCH, `has ${patchLines} lines, expected 958`)
+  if (patchLines !== 1146) fail('A16', PATCH, `has ${patchLines} lines, expected 1146`)
   const idRows = countOf(patchText, '- id:')
-  if (idRows !== 178) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 178 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
+  if (idRows !== 198) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 198 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
   record('A16', PATCH, `${patchLines} line(s), ${idRows} "- id:" occurrence(s)`)
 
-  // A17: the two modules the package copies out of this repository, pinned by
+  // A17: the three modules the package copies out of this repository, pinned by
   // content hash. A4 asserts only that each exists and is non-empty, so until
   // this assertion existed a formatter, an editor or a stray write could change
   // either file's bytes with every gate still green.
@@ -996,16 +998,19 @@ function main() {
   // identifier or a reordered token leaves the length identical and the file
   // semantically different, and that is exactly the class of edit a formatter
   // makes to a `.mjs`. Measured: XOR-ing one byte of `plan-aware-persona.mjs`
-  // leaves it at 3685 bytes and changes its hash, so a count would have stayed
+  // leaves it at 3720 bytes and changes its hash, so a count would have stayed
   // green where the hash below goes red.
   //
   // The values are frozen, not derived: they are the SHA256 of the files as
-  // committed, recorded with the command that produced them in
-  // `.dsh/evidence/task-1-content-gate.txt`. `fileSha256` reads bytes rather than
-  // text on purpose, so a line-ending or encoding change is caught too.
+  // committed. `index.js` and `caveman-autoload.mjs` are recorded with the command
+  // that produced them in `.dsh/evidence/task-1-content-gate.txt`;
+  // `plan-aware-persona.mjs` was re-pinned when its persona file names became
+  // plugin config, with the measurement in `.dsh/evidence/task-15-qa-happy.md`.
+  // `fileSha256` reads bytes rather than text on purpose, so a line-ending or
+  // encoding change is caught too.
   const GATED_MODULES = [
     ['index.js', 'A32DF6CA6466FF522C972932A84A5D1AA43E212B0CD2B1E0E29DD4ACF4908F44'],
-    ['plan-aware-persona.mjs', '52F4E3A60DFB09B5F52D284239AD533A6E7693CEBA3EA97F5F8AB9A75B444AB3'],
+    ['plan-aware-persona.mjs', '319FDEBD1F2324FCC89696E2CCB1EE91DFDD0510DF48F77084E94D578D4ADEAE'],
     ['caveman-autoload.mjs', 'B23B0835C854BF5D4FC1417B68E4543C89389C059D313B8A7E39E1D040EFE51C'],
   ]
   const gatedHashes = []

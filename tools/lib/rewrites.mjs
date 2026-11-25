@@ -258,13 +258,13 @@ export function applyInverseRewrites(text, packageName) {
 export function baselineProblems(text, counts) {
   const problems = []
   const occurrences = (needle) => text.split(needle).length - 1
-  if (counts.name !== 1) problems.push(`expected exactly one self-reference row to invert, inverted ${counts.name}`)
-  if (counts.persona !== 9) problems.push(`expected exactly 9 persona anchors to invert, inverted ${counts.persona}`)
+  if (counts.name !== 2) problems.push(`expected exactly two self-reference rows to invert, inverted ${counts.name}`)
+  if (counts.persona !== 8) problems.push(`expected exactly 8 persona anchors to invert, inverted ${counts.persona}`)
   if (counts.comment !== 6) problems.push(`expected exactly six pre-port package-name occurrences outside the self-reference and the persona anchors (the header comment, the caveman module and the four tool-gate rows), inverted ${counts.comment}`)
   const selfReference = `name: '${LOCAL_PACKAGE}/persona'`
-  if (occurrences(selfReference) !== 1) problems.push(`expected exactly one "${selfReference}" row, found ${occurrences(selfReference)}`)
-  if (occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`) !== 9) {
-    problems.push(`expected 9 pre-port persona anchors, found ${occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`)}`)
+  if (occurrences(selfReference) !== 2) problems.push(`expected exactly two "${selfReference}" rows, found ${occurrences(selfReference)}`)
+  if (occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`) !== 8) {
+    problems.push(`expected 8 pre-port persona anchors, found ${occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`)}`)
   }
   if (occurrences(LOCAL_PACKAGE) !== 16) problems.push(`expected 16 "${LOCAL_PACKAGE}" occurrences in total, found ${occurrences(LOCAL_PACKAGE)}`)
   return problems
@@ -284,10 +284,10 @@ export function productProblems(text, packageName, counts) {
   const occurrences = (needle) => text.split(needle).length - 1
   if (occurrences('@local/') !== 0) problems.push(`the produced patch still carries ${occurrences('@local/')} "@local/" occurrence(s)`)
   if (occurrences("'./node_modules/") !== 0) problems.push(`the produced patch still carries ${occurrences("'./node_modules/")} profile-relative "'./node_modules/" occurrence(s)`)
-  if (occurrences(`${packageName}/persona`) !== 1) problems.push(`expected exactly one "${packageName}/persona" self-reference, found ${occurrences(`${packageName}/persona`)}`)
-  if (occurrences("personas', '") !== 9) problems.push(`expected 9 rewritten persona anchors, found ${occurrences("personas', '")}`)
-  if (counts.name !== 1) problems.push(`expected exactly one self-reference row to rewrite, rewrote ${counts.name}`)
-  if (counts.persona !== 9) problems.push(`expected exactly 9 persona anchors to rewrite, rewrote ${counts.persona}`)
+  if (occurrences(`${packageName}/persona`) !== 2) problems.push(`expected exactly two "${packageName}/persona" self-references, found ${occurrences(`${packageName}/persona`)}`)
+  if (occurrences("personas', '") !== 8) problems.push(`expected 8 rewritten persona anchors, found ${occurrences("personas', '")}`)
+  if (counts.name !== 2) problems.push(`expected exactly two self-reference rows to rewrite, rewrote ${counts.name}`)
+  if (counts.persona !== 8) problems.push(`expected exactly 8 persona anchors to rewrite, rewrote ${counts.persona}`)
   if (counts.comment !== 6) problems.push(`expected exactly six pre-port package-name occurrences outside the self-reference and the persona anchors (the header comment, the caveman module and the four tool-gate rows), rewrote ${counts.comment}`)
   return problems
 }
