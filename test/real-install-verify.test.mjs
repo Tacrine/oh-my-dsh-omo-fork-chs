@@ -201,7 +201,15 @@ function inspectInstalledPatch(text) {
 
 export { inspectInstalledPatch }
 
-/** Assert the artifact-level facts: no unregistered variable, no `cwd`, one exact suffix line. */
+/**
+ * Assert the artifact-level facts: no unregistered variable, no `cwd`, two exact
+ * suffix lines.
+ *
+ * Two, not one: the main `omo-fork-chs` preset and the deep-work `omo-sisyphus`
+ * preset both mount this package's `./persona` plugin, and each row carries the
+ * same `suffix:` string. A single-line expectation here would silently accept an
+ * install that dropped one of them.
+ */
 function assertInstalledPatch(text, where) {
   const { unknown, cwdCount, suffixLines } = inspectInstalledPatch(text)
   assert.deepEqual(
@@ -213,8 +221,9 @@ function assertInstalledPatch(text, where) {
   assert.equal(cwdCount, 0, `${where} still carries {{cwd}} ${cwdCount} time(s); the working directory is not a prompt variable`)
   assert.deepEqual(
     suffixLines,
-    [SUFFIX_LINE],
-    `${where} must carry exactly one suffix row, reading ${JSON.stringify(SUFFIX_LINE)}`,
+    [SUFFIX_LINE, SUFFIX_LINE],
+    `${where} must carry exactly two suffix rows, each reading ${JSON.stringify(SUFFIX_LINE)} ` +
+      '(the main preset and the deep-work preset)',
   )
 }
 
@@ -423,8 +432,9 @@ async function verifySource(t, source) {
     for (const preset of SUBAGENT_PRESETS) {
       assert.equal(
         countLiteralToken(afterRegistration.stdout, `agentPreset: ${preset}`),
-        1,
-        `${source.label}: the composed tree must route exactly one row to ${preset}`,
+        2,
+        `${source.label}: the composed tree must route exactly two rows to ${preset} ` +
+          '(the main preset delegation group and the deep-work preset delegation group)',
       )
     }
     // A substring count, not a read proof: it shows each persona is named in the

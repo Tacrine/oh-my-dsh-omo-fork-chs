@@ -25,7 +25,16 @@ const localAnchor = (file) =>
   "process.getBuiltinModule('node:url').fileURLToPath(" +
   `new URL('./node_modules/${LOCAL_PACKAGE}/personas/${file}', baseUrl))`
 
-/** The nine persona files, in the order the source patch lists them. */
+/**
+ * The eight persona files that still carry a `dsh-persona` anchor, in the order the
+ * source patch lists them.
+ *
+ * `sisyphus.md` is deliberately absent: the `omo-sisyphus` preset reads its persona
+ * through this package's own `./persona` plugin (so it can swap to `prometheus.md`
+ * while `/plan` is active), which makes that preset a second SELF-REFERENCE row
+ * rather than a ninth persona anchor. The two counts move together — one anchor
+ * becomes a self-reference — which is why the total stays 16: 2 + 8 + 6.
+ */
 const PERSONA_FILES = [
   'explore.md',
   'librarian.md',
@@ -35,7 +44,6 @@ const PERSONA_FILES = [
   'sisyphus-junior.md',
   'metis.md',
   'hephaestus.md',
-  'sisyphus.md',
 ]
 
 /** A minimal patch carrying all three rewrite sites. */
@@ -69,15 +77,17 @@ function minimalPatch() {
     `    - id: preset-omo-sisyphus`,
     `      config:`,
     `        plugins:`,
+    `          - id: persona-plugin`,
+    `            name: '${LOCAL_PACKAGE}/persona'`,
     `          - id: tool-gate`,
     `            name: '${LOCAL_PACKAGE}/tool-gate'`,
     '',
   ].join('\n')
 }
 
-test('the three rewrite groups count exactly 1 / 9 / 6', () => {
+test('the three rewrite groups count exactly 2 / 8 / 6', () => {
   const result = applyRewrites(minimalPatch(), PACKAGE)
-  assert.deepEqual(result.counts, { name: 1, persona: 9, comment: 6 })
+  assert.deepEqual(result.counts, { name: 2, persona: 8, comment: 6 })
   assert.equal(result.sites.length, 16, 'the three groups touch sixteen sites in total')
 })
 
@@ -102,10 +112,10 @@ test('the produced text satisfies the product invariants', () => {
   assert.deepEqual(productProblems(result.text, PACKAGE, result.counts), [])
 })
 
-test('the produced text names the published package exactly once as a self-reference', () => {
+test('the produced text names the published package twice as a self-reference', () => {
   const result = applyRewrites(minimalPatch(), PACKAGE)
-  assert.equal(result.text.split(`name: '${PACKAGE}/persona'`).length - 1, 1)
-  assert.equal(result.text.split("personas', '").length - 1, 9)
+  assert.equal(result.text.split(`name: '${PACKAGE}/persona'`).length - 1, 2)
+  assert.equal(result.text.split("personas', '").length - 1, 8)
 })
 
 test('already-ported text is not rewritten again', () => {
@@ -123,7 +133,7 @@ test('the rewritten anchor is the exact expression the tools publish', () => {
 test('a patch with the wrong number of anchors is reported, not silently accepted', () => {
   const patch = minimalPatch().replace(localAnchor('metis.md'), 'aDifferentExpression')
   const result = applyRewrites(patch, PACKAGE)
-  assert.equal(result.counts.persona, 8)
+  assert.equal(result.counts.persona, 7)
   const problems = productProblems(result.text, PACKAGE, result.counts)
   assert.ok(problems.some((problem) => problem.includes('persona')), `expected a persona problem, got: ${problems.join(' | ')}`)
 })

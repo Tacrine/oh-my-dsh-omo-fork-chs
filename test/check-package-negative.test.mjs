@@ -258,8 +258,8 @@ test('the unbroken tree passes, so the negative cases above are not vacuous', ()
   const report = JSON.parse(clean.stdout)
   assert.equal(report.verdict, 'OK')
   assert.equal(report.licenseHash, 'skipped')
-  assert.equal(report.selfReferences, 1)
-  assert.equal(report.personaAnchors.length, 9)
+  assert.equal(report.selfReferences, 2)
+  assert.equal(report.personaAnchors.length, 8)
 
   // The same tree and the same command, one environment variable different: the
   // only thing that changes is which route the upstream-fingerprint check took,

@@ -20,7 +20,15 @@ import { applyRewrites, applyInverseRewrites, baselineProblems, LOCAL_PACKAGE, p
 
 const PACKAGE = '@tacrine_f/oh-my-dsh-omo-fork-chs'
 
-/** The nine persona files, in the order the source patch lists them. */
+/**
+ * The eight persona files that still carry a `dsh-persona` anchor, in the order the
+ * source patch lists them.
+ *
+ * `sisyphus.md` is absent by design: `omo-sisyphus` reads its persona through this
+ * package's own `./persona` plugin, so that preset is a second self-reference row
+ * instead of a ninth anchor. The two counts move together, which is why the total
+ * pre-port occurrence count stays 16: 2 + 8 + 6.
+ */
 const PERSONA_FILES = [
   'explore.md',
   'librarian.md',
@@ -30,7 +38,6 @@ const PERSONA_FILES = [
   'sisyphus-junior.md',
   'metis.md',
   'hephaestus.md',
-  'sisyphus.md',
 ]
 
 /** A persona anchor in its pre-port shape, for one persona file. */
@@ -69,16 +76,18 @@ function minimalPatch() {
     `    - id: preset-omo-sisyphus`,
     `      config:`,
     `        plugins:`,
+    `          - id: persona-plugin`,
+    `            name: '${LOCAL_PACKAGE}/persona'`,
     `          - id: tool-gate`,
     `            name: '${LOCAL_PACKAGE}/tool-gate'`,
     '',
   ].join('\n')
 }
 
-test('the inverse rewrite groups count exactly 1 / 9 / 6', () => {
+test('the inverse rewrite groups count exactly 2 / 8 / 6', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
-  assert.deepEqual(inverse.counts, { name: 1, persona: 9, comment: 6 })
+  assert.deepEqual(inverse.counts, { name: 2, persona: 8, comment: 6 })
 })
 
 test('forward then inverse returns the original text exactly', () => {
@@ -106,8 +115,8 @@ test('the derived baseline carries sixteen pre-port occurrences', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
   assert.equal(inverse.text.split(LOCAL_PACKAGE).length - 1, 16)
-  assert.equal(inverse.text.split(`'./node_modules/${LOCAL_PACKAGE}/personas/`).length - 1, 9)
-  assert.equal(inverse.text.split(`name: '${LOCAL_PACKAGE}/persona'`).length - 1, 1)
+  assert.equal(inverse.text.split(`'./node_modules/${LOCAL_PACKAGE}/personas/`).length - 1, 8)
+  assert.equal(inverse.text.split(`name: '${LOCAL_PACKAGE}/persona'`).length - 1, 2)
 })
 
 test('the inverse rebuilds the pre-port expression, not a paraphrase', () => {
@@ -123,7 +132,7 @@ test('a ported patch that lost an anchor inverts to a baseline that fails the in
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const damaged = ported.text.replace(personaExpression(PACKAGE, 'metis.md'), 'aDifferentExpression')
   const inverse = applyInverseRewrites(damaged, PACKAGE)
-  assert.equal(inverse.counts.persona, 8)
+  assert.equal(inverse.counts.persona, 7)
   const problems = baselineProblems(inverse.text, inverse.counts)
   assert.ok(problems.length > 0, 'a short inverse must be reported, not silently accepted')
 })
