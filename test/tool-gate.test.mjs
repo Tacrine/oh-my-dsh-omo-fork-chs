@@ -512,3 +512,18 @@ test('registerSkill passes source:bundled to skills.register', async () => {
   assert.equal(typeof registered.description, 'string')
   assert.equal(typeof registered.content, 'string')
 })
+
+test('registerSkill reads the silent-execution name from frontmatter', async () => {
+  const mod = await import(MODULE_URL)
+  let registered = null
+  const { host } = fakeHost()
+  host.skills = { register: (skill) => { registered = skill } }
+  // The SKILL.md is one directory up from test/, i.e. skills/silent-execution/SKILL.md.
+  const goodUrl = new URL('../skills/silent-execution/SKILL.md', import.meta.url)
+  mod.registerSkill(host, goodUrl)
+  assert.ok(registered !== null, 'registerSkill must call skills.register')
+  assert.equal(registered.name, 'silent-execution')
+  assert.equal(registered.source, 'bundled', 'the registered skill must carry source')
+  assert.equal(typeof registered.description, 'string')
+  assert.ok(registered.content.length > 0, 'the registered skill must carry content')
+})

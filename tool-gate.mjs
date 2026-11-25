@@ -421,9 +421,11 @@ function persistDisable(cwd, server, warn) {
 }
 
 /**
- * Register the `mcp-lazy-load` skill on the plugin context's skills service.
+ * Register one bundled skill on the plugin context's skills service.
  *
- * Called from `apply()` with the module-relative SKILL.md path. The function
+ * Called from `apply()` with a module-relative SKILL.md path. The skill name
+ * is read from the file's frontmatter, falling back to `mcp-lazy-load` so a
+ * file without a `name:` line keeps the historical behaviour. The function
  * has three independent try/catch fallbacks so that registration never breaks
  * the gate itself — a missing file, a broken frontmatter, a unavailable skills
  * service, or a `skills.register` that rejects are all logged and swallowed.
@@ -436,14 +438,15 @@ export function registerSkill(ctx, url) {
     try {
       const path = fileURLToPath(url)
       const text = readFileSync(path, 'utf8')
+      const name = /^name:\s*(.+)$/m.exec(text)?.[1]?.trim() || 'mcp-lazy-load'
       const description = /^description:\s*(.+)$/m.exec(text)?.[1]?.trim()
       if (!description) {
-        ctx.logger?.warn?.('mcp-lazy-load: missing description, skill not registered')
+        ctx.logger?.warn?.(`${name}: missing description, skill not registered`)
         return
       }
-      scoped.skills.register({ name: 'mcp-lazy-load', description, content: text, source: 'bundled' })
+      scoped.skills.register({ name, description, content: text, source: 'bundled' })
     } catch (error) {
-      ctx.logger?.warn?.(`mcp-lazy-load: skill registration skipped: ${error?.message ?? error}`)
+      ctx.logger?.warn?.(`skill registration skipped: ${error?.message ?? error}`)
     }
   }
   if (typeof ctx.inject === 'function') {
@@ -474,8 +477,9 @@ export function apply(ctx) {
     }
   }
 
-  // Register the bundled skill. The function handles all failure modes itself.
+  // Register the bundled skills. The function handles all failure modes itself.
   registerSkill(ctx, new URL('./skills/mcp-lazy-load/SKILL.md', import.meta.url))
+  registerSkill(ctx, new URL('./skills/silent-execution/SKILL.md', import.meta.url))
 
   /**
    * Build one agent's mask state holder. The returned plugin is mounted on that
