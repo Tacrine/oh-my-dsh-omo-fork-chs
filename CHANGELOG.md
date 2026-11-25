@@ -129,6 +129,129 @@ copied modules, `A9`/`A12`/`A13`/`A15` for the licence documents and the patch).
 **Counts.** The tool now runs **22** structural and license assertions rather than 21, and the test
 suite totals **56** tests rather than 55.
 
+---
+
+**两个主会话工作模式并存。** DSH 的主代理身份在会话开始时就固定，无法在会话中途换人格，所以这里
+不试图换身份，而是让**两个 preset 各自承载一个主身份**，同一个 plan-aware persona 插件在两个
+preset 内各自做「常态 ⇄ 规划」切换。`omo-fork-chs`（order 11，编排模式，本次**一行未改**）保持
+Atlas；`omo-sisyphus`（order 107）被补成完整的深工模式，与前者并存于 preset picker，两者都支持
+`/plan`。
+
+### Added
+
+- **深工模式（`preset-omo-sisyphus`）获得 `planning` 组。** `- id: planning` 作为 `cordis:group`
+  带 `isolate: { planMode: true }`，内含 `@deepseek-ai/dsh-plan-mode`，其 `config.section` 与主预设
+  逐字符相同。隔离 realm 是必需的：裸服务行会发布进 root realm，跨 preset 撞名并被
+  `dsh-agent-preset-registry` 在挂载时拒绝。plan state 本就按 agent 划分，entry-local realm 是正确
+  的生命周期而非绕行。
+- **深工模式获得完整 `delegation` 组。** 整组（含 `isolate: { workflowEngine: true }`、12 条带
+  `toolName` 的子行、`workflow-ptc`、`tool-workflow`、`tool-ralph`）自 `omo-fork-chs` 逐项复制，
+  归一化后与主预设深相等。`subagent_codex` / `subagent_claude_code` 保持 `disabled: true`；
+  `subagent_sisyphus` 的 `agentPreset: omo-sisyphus` 仍指向自身（`maxDepth: 3` 界定递归）。
+- **深工模式获得 `tool-ask-user`**（`@deepseek-ai/dsh-tool-ask-user`，无 config），使其能在实现
+  中途发起阻塞式提问。`command-goal` / `tool-goal` 仍留在 host plane，未随本组引入。
+- **深工模式换上 plan-aware persona 插件行，并首次获得 `suffix`。** 该行由
+  `@deepseek-ai/dsh-persona` + `readFileSync(... 'personas', 'sisyphus.md')` 换成
+  `@tacrine_f/oh-my-dsh-omo-fork-chs/persona`，config 三键 `default: 'sisyphus.md'`、
+  `plan: 'prometheus.md'`、`suffix: Your working directory is the session workspace.`。
+  **`suffix` 由插件提供是新行为**：此前该 preset 的 persona 行没有 suffix。同一 agent scope 内不
+  再保留 `dsh-persona` 行 —— 两条 `deployment:persona-prefix` 注册同层会抛错，persona 行必须替换
+  而非叠加。
+- **`test/real-install-verify.test.mjs` 的两条安装产物真值随之加倍**：`suffix:` 行由 1 条变 2 条，
+  每个 `agentPreset:` 的计数由 1 变 2（合计 9 → 18）。
+- **新增手动加载技能 `silent-execution`（沉默执行）。** `skills/silent-execution/SKILL.md` 定义
+  「整轮零过程文字、只在结束时按固定形状报一条结果」的执行模式，附升级条款、违规对照与关闭开关。
+  它由 `tool-gate.mjs` 的 `registerSkill()` 以 `source: 'bundled'` 注册，因此只出现在 skill catalog
+  里、按名加载；**没有**注册任何 `systemPrompt.section`，所以不会像 `caveman-ultra` 那样每轮强制
+  生效。为容纳第二个技能，该函数改为从 front-matter 读 `name`（无 `name:` 行时回落
+  `mcp-lazy-load`，既有行为不变），`test/tool-gate.test.mjs` 增加一条对应断言。
+  **这是与上文双主模式改造无关的独立交付项**：它是执行期由用户单独指派的旁支任务，与
+  `omo-sisyphus` 的 plan mode / delegation / persona 三件事没有任何依赖或因果关系，只是恰好在同一个
+  `## [Unreleased]` 窗口内完成。把两者读成一个特性会误判回滚边界。
+
+### Changed
+
+- **`plan-aware-persona.mjs` 的 persona 文件名改为 config 驱动。** `apply()` 由写死
+  `readPersona('atlas.md')` / `readPersona('prometheus.md')` 改为读 `config?.default ?? 'atlas.md'`
+  与 `config?.plan ?? 'prometheus.md'`，因此主预设零改动即保持原行为，第二预设可传自己的文件名对。
+  其余全部不动：`name` / `inject` / `personasDir` / section 名 / order key / `'plan'` projection
+  读法 / 读取失败回落语义 / 返回值。不引入 `Config` schema（无 schema 时 cordis 原样透传 config），
+  也不注入 `planMode`（它在 `isolate` realm 内，外部注入解析不成功）。
+- **`personas/sisyphus.md` 的规划纪律拆成双语境，并对 todo 强制条款加 plan-mode 豁免。**
+  四处的「规划是父级上的 `/plan`」改为分「主会话语境」（`/plan` 属本会话，进入后身份切
+  Prometheus，不自行派生规划人格）与「子代理语境」（规划归父级）两支；`不得创建 Prometheus`
+  的禁令保留。todo 强制条款在四处（实现前、Todo 管理默认行为、强制四条表头、工作流第 1 步）加统一
+  豁免：**plan mode 生效期间不建 todo，计划由 `exit_plan_mode` 承载；退出 plan 后第一个动作就是建
+  todo**。非 plan 态的强度未削弱。
+- **`personas/sisyphus.md` 的能力清单补上 plan 面**（`/plan`、`exit_plan_mode`、计划产物写入
+  `.dsh/plans/`），并按其请求路由表把「实现 X」一行拆成三支（非 plan 态实现 / plan 态写计划 /
+  含糊先 explore-metis）。
+- **`cordis.patch.yml:376-390` 与 `README.md:21` 的假陈述已矫正。** 原注释称「No preset mounts
+  `delegation`… `planning`/`plan-mode`… — that absence is the deny list」，改造后有两个 preset 挂
+  `delegation`、`omo-sisyphus` 还额外挂 `planning` 与 `tool-ask-user`，该句为假；改为如实分工
+  （两个 preset 挂 delegation；另两个模板 B preset 维持原样；模板 A/C 仍全无这些工具）。
+  `README.md:21` 由「其余 9 个由 `dsh-persona` 读」改为「其余 8 个由 `dsh-persona` 读，
+  `omo-sisyphus` 改用 persona 插件」。
+- **四条测试的真值更新**：`check-package-negative`（`selfReferences` 1→2、`personaAnchors` 9→8）、
+  `port-rewrites`（fixture 改为新不变式 2/8/6，`personaAnchors` 少一条时计数 8→7）、
+  `derive-baseline`（同上，`counts.persona` 少一条时 8→7）、`real-install-verify`（`suffixLines`
+  两行、每个 `agentPreset` 两条）。只改数字与 fixture，未放宽任何比较、未删除断言。
+- **版本号 `0.4.4` → `0.5.0`**（minor bump：新增能力面）。
+
+### Fixed
+
+- **`index.js` 的工作树换行漂移已复原。** 磁盘副本曾是 154 字节 CRLF，而 A17 钉的是 153 字节 LF
+  的 `A32DF6CA…8F44`，门禁因此长期处于红态。`.gitattributes` 的 `* text=auto eol=lf` 让 git 按归一化
+  字节比较，`git status` 报干净、`git checkout -- index.js` 是空操作；实际复原需先删陈旧副本再由
+  `git checkout -- index.js` 从 HEAD blob 重建。复原后 `w/crlf` 变 `w/lf`，无提交产生（HEAD blob 即
+  目标态）。
+
+**门禁重钉。** 交付面改动一改全红，以下各项按实测值重钉，逐项给出实测与证据：
+
+- **A3**（`<pkg>/persona` 自引用锚点）1 → **2**。实测 `check-package` 报
+  `2 self-reference row(s)`；证据 `.dsh/evidence/task-13-qa-happy.md`（`A3 = **2**`，实测两处为
+  `omo-fork-chs` 与 `omo-sisyphus`）。
+- **A4**（persona 锚点）9 → **8**。实测报
+  `8 anchor(s): explore.md, librarian.md, oracle.md, momus.md, metis.md, sisyphus-junior.md,
+  hephaestus.md, multimodal-looker.md` —— `sisyphus.md` 移出该集合，因为它改由 persona 插件读；
+  证据 `.dsh/evidence/task-13-qa-happy.md`（`A4 anchor count: 8`）。
+- **A6**（`personas/sisyphus.md` 字节数）28690 → **30423**。HEAD 实测 28690、
+  `git cat-file -s` 交叉确认；磁盘实测 30423；其余十个 persona 字节数未变（`atlas.md` 41640、
+  `prometheus.md` 50028、`hephaestus.md` 23411、`sisyphus-junior.md` 4018 等）。
+  证据 `.dsh/evidence/task-16-qa-happy.md`。
+- **A14**（机器路径行号锚）**未重钉，且是实测确认无需重钉**。`A14-allowlist` 报
+  `size=10 matched=10 tolerated=personas/librarian.md:252, personas/prometheus.md:361/371/382/398/
+  414/425/441/453, personas/sisyphus.md:54`，`0 stale entr(ies)` —— `sisyphus.md` 仍是 `:54`，
+  唯一的 A14 命中未因本次编辑位移。此处不是「照着旧值抄一遍」，是对照实测通过后保留原值。
+  证据 `.dsh/evidence/task-16-qa-happy.md`（`A14 personas/sisyphus.md:54` 逐条核对通过）。
+- **A16**（patch 行数与 `- id:` 条数）958 → **1146** 行、178 → **198** 条。实测报
+  `1146 line(s), 198 "- id:" occurrence(s)`。新增量按 `git diff -U0` 的 hunk 头可核：delegation 组
+  `@@ -913,0 +945,157 @@` 共 157 行、planning 组 `@@ -859,0 +868,23 @@` 共 23 行，其余为 persona 行与注释
+  块的小幅替换。证据 `.dsh/evidence/task-14-qa-happy.md`。
+- **A17**（`plan-aware-persona.mjs` 哈希）`52F4E3A60DFB09B5F52D284239AD533A6E7693CEBA3EA97F5F8AB9A75B444AB3` →
+  **`319FDEBD1F2324FCC89696E2CCB1EE91DFDD0510DF48F77084E94D578D4ADEAE`**。另两个受门禁模块实测
+  **未变**：`index.js` = `A32DF6CA6466FF522C972932A84A5D1AA43E212B0CD2B1E0E29DD4ACF4908F44`、
+  `caveman-autoload.mjs` = `B23B0835C854BF5D4FC1417B68E4543C89389C059D313B8A7E39E1D040EFE51C`
+  —— 二者若变即说明越界改动。证据 `.dsh/evidence/task-15-qa-happy.md`。
+- **`EXPECTED.version`** `0.4.4` → **`0.5.0`**（`tools/check-package.mjs:73`），与
+  `package.json` 的 `version` 同步。证据 `.dsh/evidence/task-20-qa-happy.md`。
+- **`productProblems`（`tools/lib/rewrites.mjs`）四项**：`occurrences("personas', '")` 9 → **8**、
+  `counts.name` 1 → **2**、`counts.persona` 9 → **8**、`occurrences(<pkg>/persona)` 1 → **2**；
+  `counts.comment` 仍为 **6**。证据 `.dsh/evidence/task-17-qa-happy.md`。
+- **`baselineProblems`（同文件）四项**：`counts.name` 1 → **2**、`counts.persona` 9 → **8**、
+  自引用行 1 → **2**、pre-port 锚点 9 → **8**；`occurrences(LOCAL_PACKAGE)` 仍为 **16**。
+  证据 `.dsh/evidence/task-17-qa-happy.md`。
+- **`baseline/cordis.patch.yml` 重导**（`node tools/derive-baseline.mjs`，非手改），
+  `node tools/verify-patch.mjs` 报 `verdict: "IDENTICAL"`、`sites.length` **16**、
+  `rewrites` 为 `{"name":2,"persona":8,"comment":6}`；`npm run baseline -- --check` 报
+  `baseline matches the derivation`。证据 `.dsh/evidence/task-19-qa-happy.md`。
+
+**三项红线常量全部保持 16，未动。** `tools/verify-patch.mjs:62` 的 `EXPECTED_SITES`、
+`occurrences(LOCAL_PACKAGE)`、以及 `tools/check-package.mjs:305` 的 A15 baseline `expect` 三者
+**仍为 16**。算式：`counts.name` 1→2（+1）、`counts.persona` 9→8（−1）、`counts.comment` 6（不变），
+**2 + 8 + 6 = 16** —— 一增一减恰好抵消，任何把这些值改成别的数的做法都是错的。实测
+`node .dsh/evidence/_wave2-t17-check.cjs` 打印 `2 + 8 + 6 = 16` 且两个 problem 列表均为空。
+
 ## [0.3.0] — 2026-11-04
 
 **What this release is for.** The package now ships its own caveman skill and mounts the module that
