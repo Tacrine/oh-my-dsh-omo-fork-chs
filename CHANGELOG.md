@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] — 2026-11-25
+
+### Added
+
+- **Dual-mode presets.** `omo-fork-chs` keeps the Atlas orchestration mode, while `omo-sisyphus` provides a Sisyphus deep-work mode with planning, delegation, `tool-ask-user`, and plan-aware persona switching to Prometheus.
+- **Bundled `silent-execution` skill.** The skill is shipped with the package and remains manually invokable.
+
+### Fixed
+
+- **Launcher and skill loading gates.** Persona file selection is read from preset configuration, bundled skill registration includes its source metadata, and package checks cover the updated preset, skill, and rewrite invariants.
+
+### Verification
+
+- Final local verification passed: `npm test` reported 94 passing tests, 0 failures, and 1 legal skip; `npm run check` and `node tools/verify-patch.mjs` passed with the frozen patch reported as identical across 16 rewrite sites.
+
 ## [0.4.4] — 2026-11-12
 
 ### Changed
