@@ -20,7 +20,10 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  # Read for the checkout and the gates, write for the release this workflow
+  # creates for its own tag. Nothing else uses the write scope: `npm publish`
+  # authenticates with `secrets.NPM_TOKEN`, not with this token.
+  contents: write
 
 jobs:
   publish:
@@ -138,3 +141,46 @@ jobs:
         run: npm deprecate '@tacrine_f/oh-my-dsh-omo-fork-chs@0.4.0' "skills fail to load (missing source); use 0.4.2" --registry https://registry.npmjs.org/
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # The tag and the GitHub release are two separate records, and this workflow
+      # previously wrote only the first: pushing `v0.4.4` published to npm and left
+      # no release behind, so the releases page drifted behind the tag list until
+      # the gap was filled by hand. Measured before this step existed: twelve tags,
+      # ten releases.
+      #
+      # It runs after the publish step rather than before, so a failed publish
+      # never leaves a release announcing an installable version that is not there.
+      # It is deliberately idempotent and does not depend on `preflight.exists`:
+      # when the version is already on the registry the publish is skipped, and this
+      # step still has to cope with a release that may or may not already exist.
+      #
+      # The notes are the version's own CHANGELOG section, extracted by exact
+      # prefix so a heading such as `## [0.4.4] — 2026-11-12` matches while
+      # `## [0.4.40]` cannot. A missing section falls back to generated notes
+      # instead of failing the release: an incomplete note is recoverable, a red
+      # release run on an otherwise good publish is not.
+      - name: Create the GitHub release for this tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "a release for ${tag} already exists; leaving it alone"
+            exit 0
+          fi
+          version="${tag#v}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && substr($0, 1, 4) == "## [" { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if [ -s "$notes" ]; then
+            echo "using the CHANGELOG section for ${version} as the release notes"
+            gh release create "$tag" --title "$tag" --notes-file "$notes"
+          else
+            echo "no CHANGELOG section names ${version}; falling back to generated notes"
+            gh release create "$tag" --title "$tag" --generate-notes
+          fi
