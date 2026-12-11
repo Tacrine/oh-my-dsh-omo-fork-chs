@@ -78,3 +78,34 @@ test('the naive form would match a URL, which is why the lookbehind is required'
   assert.equal(naive.test('https://a.b/'), true, 'the naive form reports a URL as a drive-letter path')
   assert.equal(MACHINE_PATH.test('https://a.b/'), false, 'the lookbehind form does not')
 })
+
+test('the tolerated-position allowlist in the package check is empty', () => {
+  // The allowlist is the scan's only escape hatch: an entry there legalises a machine
+  // path at one exact line. The ten vendored positions it once carried are portable
+  // now, so the list must stay an empty array paired with a size of zero — an entry
+  // re-added here would silently re-legalise a machine path.
+  const source = readFileSync(join(import.meta.dirname, '..', 'tools', 'check-package.mjs'), 'utf8')
+  assert.ok(
+    source.includes('const MACHINE_PATH_ALLOWLIST = []'),
+    'the tolerated-position allowlist must be declared as an empty array',
+  )
+  assert.ok(
+    source.includes('const MACHINE_PATH_ALLOWLIST_SIZE = 0'),
+    'the allowlist size constant must stay in step with the empty array',
+  )
+  assert.equal(
+    /const MACHINE_PATH_ALLOWLIST = \[[^\]]*['"]/.test(source),
+    false,
+    'the allowlist must not carry a string entry',
+  )
+})
+
+test('the pattern counts one match with a URL and a relative path around it', () => {
+  // How the repository-wide scan consumes the pattern: one global pass over a line of
+  // prose, where the URL scheme must not read as a drive letter and the relative path
+  // must not count.
+  const line = `see https://a.b/c and ${drive('G', '\\', 'out\\file.txt')} plus ./tools/x.mjs`
+  const matches = [...line.matchAll(new RegExp(MACHINE_PATH.source, 'g'))]
+  assert.equal(matches.length, 1)
+  assert.equal(matches[0][0], drive('G', '\\', ''))
+})

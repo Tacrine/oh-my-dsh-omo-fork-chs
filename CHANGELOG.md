@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] — 2026-12-11
+
+### Changed
+
+- **Machine-local paths removed from the vendored persona prose.** Ten committed positions named absolute paths from the machine the localization work was done on — eight in `personas/prometheus.md` (one bare helper path plus seven `node "..."` recovery invocations), one in `personas/sisyphus.md`, and one illustrative temporary-directory example in `personas/librarian.md`. All ten now carry portable placeholders: `<DSH_X_HOME>` for the helper script path, `<临时目录>` for the temporary-directory example. The prose around them is unchanged.
+- **The machine-path gate is zero-tolerance.** `MACHINE_PATH_ALLOWLIST` was drained from ten enumerated entries to empty and `MACHINE_PATH_ALLOWLIST_SIZE` follows it to 0, so A14 fails on any machine path anywhere instead of tolerating ten named lines. The stale-entry check is kept: a listed position that stops matching still fails.
+- **The persona byte pins were re-measured.** `PERSONA_TABLE` now pins the edited files at their measured sizes: `prometheus.md` 50165 bytes (was 50028), `sisyphus.md` 30413 (was 30423), `librarian.md` 11498 (was 11515).
+- **The "personas are byte-identical to the source bundle" contract is dropped.** It was mutually exclusive with the rule that no committed file names a machine absolute path, and portability wins: persona drift is now caught by the measured byte counts in `PERSONA_TABLE` alone. `NOTICE.md` Modification #8 and the two related comment blocks in `tools/check-package.mjs` were restated to match.
+
+### Added
+
+- **Two anti-regression assertions for the machine-path scan.** `test/machine-path-regex.test.mjs` now asserts that the tolerated-position allowlist is an empty array paired with a zero size constant (read from the tool's source, so an entry cannot be re-added silently), and that a global pass over a line carrying a URL and a relative path around an assembled fixture yields exactly one match.
+
+### Verification
+
+- `node tools/check-package.mjs` exits 0 with `verdict: "OK"`: A1 reports `version=0.5.1`, A6 `11 persona file(s)`, A12 `14/14 required strings present`, A14 reports `0 machine-path match(es), 0 tolerated position(s), 0 stale entr(ies)`. `npm test` passes. `node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <absolute node_modules path>` reports `IDENTICAL` with `yamlCompare: ok`.
+
 ## [0.5.0] — 2026-11-25
 
 ### Added

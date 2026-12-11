@@ -358,17 +358,17 @@ subagent_explore(description="...", prompt="TASK: act as an explorer. DELIVERABL
 当你在一个委派周期里充当**父级**（把工作派发给子代理）时，用恢复助手持久化 durable 检查点，好让一次 API 中断（HTTP 502、503、504、超时、会话崩溃）不会丢掉你的进度。该助手是：
 
 ```
-F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs
+<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs
 ```
 
-绝不替换成任何其他恢复助手路径：那个绝对路径是唯一的一个，它住在 DSH 用户配置里，而不是在工作区或工具包源码旁边。所有恢复状态都位于 `<cwd>/.dsh/recovery/` 之下。
+绝不替换成任何其他恢复助手路径：这个助手路径是唯一的，它住在 DSH 用户配置里，而不是在工作区或工具包源码旁边。所有恢复状态都位于 `<cwd>/.dsh/recovery/` 之下。其中 `<DSH_X_HOME>` 指 DSH 用户配置根目录，随本机安装位置而定（即安装目录下隐藏的 `.DSH` 的父目录）；它不同于上面恢复状态所用的 `<cwd>/.dsh/recovery/`，两者不可混用。
 
 ### 委派之前——写一个检查点
 
 在每一次开始一个非平凡工作单元的 `subagent_<role>(...)` 调用之前：
 
 ```powershell
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
   "schema_version": 1,
   "parent_agent": "prometheus",
   "task_id": "<unique-task-id>",
@@ -379,7 +379,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manif
   "artifacts": ["<expected-artifact-path>"],
   "updated_at": "<ISO-timestamp>"
 }'
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
   "event_id": "<unique-event-id>",
   "ts": "<ISO-timestamp>",
   "type": "checkpoint",
@@ -395,7 +395,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-even
 当一个被委派的工作单元完成（或因校验/范围错误而失败）时：
 
 ```powershell
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
   "event_id": "<unique-event-id>",
   "ts": "<ISO-timestamp>",
   "type": "result",
@@ -411,7 +411,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-even
 如果你检测到一次 API 层中断（502、503、504、超时）——**不是**校验或范围错误——把它记为可重试：
 
 ```powershell
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
   "schema_version": 1,
   "parent_agent": "prometheus",
   "task_id": "<same-task-id>",
@@ -422,7 +422,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manif
   "artifacts": ["<expected-artifact-path>"],
   "updated_at": "<ISO-timestamp>"
 }'
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
   "event_id": "<unique-event-id>",
   "ts": "<ISO-timestamp>",
   "type": "error",
@@ -438,7 +438,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-even
 校验错误、范围违规与无法修复的失败是**终态**的，不可重试：
 
 ```powershell
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manifest '{
   "schema_version": 1,
   "parent_agent": "prometheus",
   "task_id": "<same-task-id>",
@@ -450,7 +450,7 @@ node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" write-manif
   "error": { "reason": "<error-description>" },
   "updated_at": "<ISO-timestamp>"
 }'
-node "F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
+node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
   "event_id": "<unique-event-id>",
   "ts": "<ISO-timestamp>",
   "type": "error",

@@ -51,7 +51,7 @@
 
 计划、notepad 与工作文件都位于 `.dsh/` 之下。
 
-若需要恢复助手，使用 `F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs`。
+若需要恢复助手，使用 `<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs`。
 
 <Behavior_Instructions>
 

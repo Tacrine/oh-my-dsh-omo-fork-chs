@@ -41,18 +41,19 @@ The changes made to the upstream content, relative to upstream commit
    manifest, and tools that generate and verify the patch.
 7. **`index.js` and `plan-aware-persona.mjs` were copied unchanged** from the bundle this
    fork was derived from. They carry no translation and no functional change.
-8. **The vendored persona prose carries machine-local paths.** Ten lines across three persona
-   documents name absolute paths from the machine the localization work was done on: one
-   illustrative Windows temporary-directory example, and nine invocations of a local helper
-   script that lives under the harness home directory. Those lines do violate this
-   repository's rule that no committed file names a machine absolute path. They are tolerated
-   anyway, because byte identity with the source bundle is a harder constraint that this
-   repository also imposes: sanitizing them would change the persona bytes and break the
-   identity that the content-fidelity check and the final bundle audit both re-assert. The
-   affected lines are enumerated, with their line numbers, in `tools/check-package.mjs`,
-   whose machine-path scan accepts a match only at one of those exact positions and fails on
-   any other. The paths are not reproduced here because this document is itself covered by
-   that scan.
+8. **The vendored persona prose was made machine-path portable.** Ten lines across three
+   persona documents used to name absolute paths from the machine the localization work was
+   done on: one illustrative Windows temporary-directory example, and nine invocations of a
+   local helper script that lives under the harness home directory. All ten now carry
+   portable placeholders instead — `<DSH_X_HOME>` for the helper script path and
+   `<临时目录>` for the temporary-directory example — so no committed file names a machine
+   absolute path. The machine-path scan applies zero tolerance: the list of exempt positions
+   it used to accept was drained from ten entries to empty, and the gate fails on any new
+   occurrence anywhere and also fails if a listed position is no longer needed. The personas
+   are no longer required to match the upstream content byte for byte: each persona's byte
+   count is pinned to its measured size in `PERSONA_TABLE`, which is the constraint that
+   replaced byte identity. The paths are not reproduced here because this document is itself
+   covered by that scan.
 
 9. **A tool gate makes MCP servers opt-in, per workspace, inside the omo-fork preset.** The
    bundle mounts a new `tool-gate` module (this repository's own work, MIT-licensed) in the

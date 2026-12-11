@@ -249,7 +249,7 @@ ${TMPDIR:-/tmp}/repo-name
 # Examples:
 # macOS: /var/folders/.../repo-name or /tmp/repo-name
 # Linux: /tmp/repo-name
-# Windows: C:\Users\...\AppData\Local\Temp\repo-name
+# Windows: <临时目录>/repo-name
 ```
 
 ---

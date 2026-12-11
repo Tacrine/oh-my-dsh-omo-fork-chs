@@ -41,15 +41,17 @@
  * the exact path it examined, and every failure names the path and, where it has
  * one, the line.
  *
- * One assertion needs a documented exception, and it is the machine-path scan
- * (A14). Ten lines of vendored persona prose name absolute paths from the machine
- * the localization work was done on. They are tolerated at exactly those ten
- * enumerated positions and nowhere else, because the personas must stay
- * byte-identical to the source bundle and sanitizing them is therefore not
- * available; byte identity is the harder constraint. The scan still covers every
- * tracked file including this one, still fails on any new occurrence anywhere, and
- * fails if an allowlisted position stops matching, so the exception cannot rot into
- * a blanket exemption. See `MACHINE_PATH_ALLOWLIST` for the list and the reasons.
+ * One assertion keeps a documented rule, and it is the machine-path scan (A14).
+ * Ten lines of vendored persona prose previously named absolute paths from the
+ * machine the localization work was done on. That prose has been made portable:
+ * the personas now carry `<DSH_X_HOME>` and `<临时目录>` placeholders, so the scan
+ * is zero-tolerance. The list of exempt positions that once held those ten lines is
+ * now empty (`MACHINE_PATH_ALLOWLIST = []`, size 0), and the scan still covers
+ * every tracked file including this one, still fails on any occurrence anywhere,
+ * and still fails if a listed position stops matching, so the collection cannot
+ * rot into a blanket exemption. The personas are no longer pinned to the upstream
+ * content byte for byte: `PERSONA_TABLE` pins each persona to its measured byte
+ * count, which is the constraint that replaced byte identity.
  *
  * No absolute path appears in this file: the upstream license fingerprint can only
  * arrive through `--upstream-license`, `$OMO_UPSTREAM_LICENSE` or
@@ -70,7 +72,7 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.5.0',
+  version: '0.5.1',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
@@ -79,14 +81,14 @@ const PERSONA_TABLE = [
   ['atlas.md', 41640],
   ['explore.md', 4722],
   ['hephaestus.md', 23411],
-  ['librarian.md', 11515],
+  ['librarian.md', 11498],
   ['metis.md', 10419],
   ['momus.md', 8451],
   ['multimodal-looker.md', 3593],
   ['oracle.md', 7700],
-  ['prometheus.md', 50028],
+  ['prometheus.md', 50165],
   ['sisyphus-junior.md', 4018],
-  ['sisyphus.md', 30423],
+  ['sisyphus.md', 30413],
 ]
 
 /** Every entry `files[]` must cover, and the bare name it must never contain. */
@@ -236,17 +238,17 @@ const POSIX_HOME_PATH = /(?:^|[^A-Za-z0-9._-])(?:\/home\/[A-Za-z0-9._-]+\/|\/Use
 const WINDOWS_HOME_MARKER = '%' + 'USERPROFILE' + '%'
 
 /**
- * The only tracked positions where a machine path is tolerated, one entry per
- * known line, and the reason it is there.
+ * The tracked positions where a machine path would be exempt from the A14 scan,
+ * one entry per known line, and the reason it is there.
  *
- * These are ten lines of vendored persona prose that name absolute paths from the
- * machine the localization work was done on. They are tolerated for one reason:
- * the personas must stay byte-identical to the source bundle, and Todo 5, the
- * content-fidelity check and the final bundle audit all re-assert that identity,
- * so sanitizing the prose is not available. Byte identity is the harder
- * constraint, so the paths stay and the scan learns about them by name.
+ * The list is empty, deliberately. Ten lines of vendored persona prose used to
+ * name absolute paths from the machine the localization work was done on; that
+ * prose now carries `<DSH_X_HOME>` and `<临时目录>` placeholders, so no position is
+ * left to exempt. The personas are no longer required to match the upstream
+ * content byte for byte — `PERSONA_TABLE` pins each persona to its measured byte
+ * count, which is the constraint that replaced byte identity.
  *
- * The list is deliberately enumerated rather than a directory exemption. A blanket
+ * An empty list is deliberately preferred over a directory exemption. A blanket
  * exemption over `personas/` would drop this assertion's protection across the
  * largest vendored surface, so a persona could later acquire a new machine path
  * unnoticed. With the list, a new occurrence anywhere still fails, and a stale
@@ -256,21 +258,10 @@ const WINDOWS_HOME_MARKER = '%' + 'USERPROFILE' + '%'
  * The reasons describe the shape and never reproduce a path, because this file is
  * itself covered by the scan below.
  */
-const MACHINE_PATH_ALLOWLIST = [
-  { path: 'personas/librarian.md', line: 252, reason: 'illustrative Windows temporary-directory example in a fenced block' },
-  { path: 'personas/prometheus.md', line: 361, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 371, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 382, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 398, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 414, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 425, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 441, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 453, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/sisyphus.md', line: 54, reason: 'the source deployment recovery helper, named in the assistant-recovery instruction' },
-]
+const MACHINE_PATH_ALLOWLIST = []
 
 /** The number of tolerated positions; asserted so the list cannot grow silently. */
-const MACHINE_PATH_ALLOWLIST_SIZE = 10
+const MACHINE_PATH_ALLOWLIST_SIZE = 0
 
 /** Does this line carry a machine path, by any of the markers? */
 const lineHasMachinePath = (line) =>
