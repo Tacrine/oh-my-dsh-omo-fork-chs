@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22.x, 24.x]
+        node: [24.22.3, 26.13.1]
         os: [ubuntu-latest, windows-latest]
     env:
       # The verifier reads this itself rather than taking a --runtime flag,
@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
+      - name: Validate compatibility matrix definition
+        run: node tools/check-ci-matrix.mjs
+
       - name: Run the test suite
         run: npm test
 
@@ -69,7 +72,7 @@ jobs:
       # same error naming `@deepseek-ai/cordis`. js-yaml is pinned to ^4.1.0 because
       # the verifier imports `js-yaml/dist/js-yaml.mjs`, a v4 path.
       - name: Install the verification runtime
-        run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps js-yaml@^4.1.0 @deepseek-ai/cordis-plugin-include@^1.0.9 @deepseek-ai/cordis-plugin-loader@~1.0.5 @deepseek-ai/cordis@~4.0.4
+        run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.2.1 @deepseek-ai/cordis-plugin-loader@~1.2.1 @deepseek-ai/cordis@~4.2.1
 
       - name: Compare the published patch against the frozen baseline
         shell: bash
@@ -93,3 +96,53 @@ jobs:
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json" 2>"$RUNNER_TEMP/pack.err"
           git ls-files > "$RUNNER_TEMP/tracked.txt"
           node -e "const fs = require('fs'); const tmp = process.env.RUNNER_TEMP; const packed = JSON.parse(fs.readFileSync(tmp + '/pack.json', 'utf8'))[0].files.map((f) => f.path); const tracked = new Set(fs.readFileSync(tmp + '/tracked.txt', 'utf8').split('\n').map((s) => s.trim()).filter(Boolean)); const need = ['plan-aware-persona.mjs', 'index.js', 'cordis.patch.yml', 'personas/atlas.md', 'baseline/cordis.patch.yml', 'tool-gate.mjs', 'LICENSE-MIT.md', 'LICENSE-SUL-1.0.md', 'NOTICE.md']; const miss = need.filter((s) => !packed.includes(s)); if (miss.length) { console.error('missing from the tarball', miss); process.exit(1) } const untracked = packed.filter((p) => !tracked.has(p)); if (untracked.length) { console.error('packed but not tracked', untracked); process.exit(1) } const forbid = packed.filter((p) => p === 'cordis.local.patch.yml' || p === 'test/.probe-machine-path.txt' || p.startsWith('.dsh-verify/') || p.startsWith('.dsh/')); if (forbid.length) { console.error('must not ship', forbid); process.exit(1) } console.log('the tarball carries all nine asserted entries, ' + packed.length + ' paths, every one tracked, and none forbidden')"
+
+  compat:
+    name: ${{ matrix.dsh }} on node ${{ matrix.node }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: [0.3.0-alpha.1, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4]
+        node: [24.22.3, 26.13.1]
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install DSH runtime
+        run: npm install --prefix .dsh-verify/runtimes/${{ matrix.dsh }} --no-package-lock --legacy-peer-deps @deepseek-ai/dsh@${{ matrix.dsh }}
+      - name: Verify isolated runtime
+        shell: bash
+        run: node tools/verify-dsh-compat.mjs --version "${{ matrix.dsh }}" --cell-id "${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}" --runtime "${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}/node_modules"
+      - name: Upload runtime evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-matrix-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.dsh }}
+          path: .dsh/evidence/rc03-adaptation/5-runtime-${{ matrix.dsh }}-${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}.json
+
+  compat-summary:
+    name: compatibility matrix summary
+    needs: compat
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Download runtime evidence
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ci-matrix-*
+          path: .dsh-verify/matrix
+          merge-multiple: true
+      - name: Assert all 20 cells passed
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); if(files.length!==20) throw new Error('expected 20 artifacts, got '+files.length); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f))); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) throw new Error('matrix has non-pass row'); fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify({expected:20,cells:rows},null,2));"
+      - name: Upload aggregate matrix
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-matrix
+          path: .dsh-verify/ci-matrix.json

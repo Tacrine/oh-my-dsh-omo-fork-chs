@@ -1,0 +1,124 @@
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, realpathSync, readFileSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const ROOT = resolve(import.meta.dirname, '..')
+const EVIDENCE = join(ROOT, '.dsh', 'evidence', 'rc03-adaptation')
+const SCRATCH = join(ROOT, '.dsh-verify', 'scratch')
+const versions = ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']
+
+function arg(name) {
+  const index = process.argv.indexOf(name)
+  return index < 0 ? undefined : process.argv[index + 1]
+}
+
+function insideWorkspace(path) {
+  let realPath
+  try { realPath = realpathSync(path) } catch { return false }
+  const relativePath = relative(realpathSync(ROOT), realPath)
+  return relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath))
+}
+
+function writeEvidence(version, result) {
+  mkdirSync(EVIDENCE, { recursive: true })
+  const identity = arg('--cell-id') ?? 'local'
+  const path = join(EVIDENCE, `5-runtime-${version}-${identity.replace(/[^A-Za-z0-9._-]+/g, '_')}.json`)
+  writeFileSync(path, `${JSON.stringify(result, null, 2)}\n`)
+  return path
+}
+
+const version = arg('--version')
+if (!versions.includes(version)) {
+  process.stderr.write(`BLOCKED: unsupported or unpublished runtime ${String(version)}\n`)
+  writeEvidence(version ?? 'unknown', { version, status: 'blocked', reason: 'unsupported or unpublished runtime', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0 })
+  process.exitCode = 2
+} else {
+  const requestedRuntime = arg('--runtime') ?? join(ROOT, '.dsh-verify', 'runtimes', version, 'node_modules')
+  let runtime
+  try { runtime = realpathSync(requestedRuntime) } catch {
+    process.stderr.write(`BLOCKED: runtime path does not resolve: ${requestedRuntime}\n`)
+    writeEvidence(version, { version, runtime_path: requestedRuntime, status: 'blocked', reason: 'runtime path does not resolve', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0 })
+    process.exitCode = 2
+  }
+  if (runtime === undefined) {
+    // Evidence and exit code written above.
+  } else {
+  if (!insideWorkspace(runtime)) {
+    process.stderr.write(`BLOCKED: runtime outside workspace: ${runtime}\n`)
+    process.exitCode = 2
+  } else {
+    mkdirSync(SCRATCH, { recursive: true })
+    const runtimeManifest = join(runtime, '@deepseek-ai', 'dsh', 'package.json')
+    const result = {
+      version,
+      runtime_path: runtime,
+      status: 'blocked',
+      exitCodes: {},
+      pass: 0,
+      fail: 0,
+      skip: 0,
+      dump: { preset: 0, rootGoal: 0 },
+      goalCalls: { create_goal: false, get_goal: false, update_goal: false, command: false, childRejected: false },
+      stderrBytes: 0,
+      retainedScratchPaths: [SCRATCH],
+    }
+    if (!existsSync(runtimeManifest)) {
+      result.reason = `runtime manifest missing: ${runtimeManifest}`
+      writeEvidence(version, result)
+      process.stderr.write(`BLOCKED: ${result.reason}\n`)
+      process.exitCode = 2
+    } else {
+      const installed = JSON.parse(readFileSync(runtimeManifest, 'utf8')).version
+      result.installed_version = installed
+      if (installed !== version) {
+        result.reason = `runtime version mismatch: expected ${version}, got ${installed}`
+        writeEvidence(version, result)
+        process.stderr.write(`FAIL: ${result.reason}\n`)
+        process.exitCode = 1
+      } else {
+        const bin = join(runtime, '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+        const hookPath = join(SCRATCH, `context-hook-${version}.cjs`)
+        writeFileSync(hookPath, [
+          "const path = require('path')",
+          "const cwd = process.cwd()",
+          "const home = path.join(cwd, 'fixture-home')",
+          "const context = [",
+          "  'Active plan: ' + path.join(cwd, '.dsh', 'plans', 'verification-plan.md'),",
+          "  'Read skills: ' + path.join(home, 'skills'),",
+          "  'Follow its Todos and Final verification wave.',",
+          "  'Verify the fixture bootstrap.',",
+          "  'Recovery fixture: resume task 41.',",
+          "  'Preserve the workspace fixtures.'",
+          "].join('\\n')",
+          "process.stdout.write(JSON.stringify({ hookSpecificOutput: { additionalContext: context } }))",
+        ].join('\n'))
+        const env = { ...process.env, DSH_BIN: bin, DSH_TEST_CONTEXT_HOOK: hookPath, OMO_VERIFY_TMP_ROOT: SCRATCH, OMO_SCRATCH_ROOT: SCRATCH }
+        const child = spawnSync(process.execPath, ['--test', '--test-isolation=none', 'test/sisyphus-goal-role.test.mjs', 'test/first-request-context.test.mjs', 'test/real-install-verify.test.mjs'], { cwd: ROOT, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+        const stdout = child.stdout ?? ''
+        const stderr = child.stderr ?? (child.error ? String(child.error.message) : '')
+        result.output = stdout
+        result.stderr = stderr
+        result.stderrBytes = Buffer.byteLength(stderr)
+        result.exitCodes.tests = child.status ?? 1
+        result.signal = child.signal
+        result.pass = Number([...stdout.matchAll(/\bpass (\d+)/gi)].at(-1)?.[1] ?? 0)
+        result.fail = Number([...stdout.matchAll(/\bfail (\d+)/gi)].at(-1)?.[1] ?? 0)
+        result.skip = Number([...stdout.matchAll(/\bskip (\d+)/gi)].at(-1)?.[1] ?? 0)
+        result.dump = { preset: (stdout.match(/id: omo-fork-chs/g) ?? []).length, rootGoal: (stdout.match(/sisyphus-root-goal/g) ?? []).length }
+        result.goalCalls = {
+          create_goal: stdout.includes('create_goal'),
+          get_goal: stdout.includes('get_goal'),
+          update_goal: stdout.includes('update_goal'),
+          command: stdout.includes('rootCommand:true'),
+          childRejected: stdout.includes('childCommand:false') || stdout.includes('childDenied'),
+        }
+        result.status = result.exitCodes.tests === 0 && result.pass > 0 && result.fail === 0 && result.skip === 0 && Object.values(result.goalCalls).every(Boolean) ? 'pass' : 'fail'
+        if (result.status !== 'pass') result.reason = 'runtime tests did not satisfy hard pass conditions'
+        writeEvidence(version, result)
+        if (result.status !== 'pass') process.exitCode = 1
+      }
+    }
+  }
+  }
+}

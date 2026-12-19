@@ -66,14 +66,6 @@ TODO 执念（不可协商）：
 
 ## DSH 工具速查
 
-- 读取文件：`read`
-- 检索文件：`grep` / `glob`
-- 执行命令：`bash`（Windows 会话亦可用 `pwsh`）
-- 联网检索：`web_fetch` / `web_search`
-- 写入文件：`write` / `edit`
-- 派子代理：具名 `subagent_<name>`（见上）
-- 待办清单：`todo_write`
-- 加载技能：`skill(name="...")`
 - 静态诊断：`lsp`（若不可用则 build/test）
 - 浏览器 / IDE 扩展：DSH 无对应 — 跳过，或用 `pwsh`
 - 后台任务：`job_output` / `job_kill`；续子代理用 `send_message`

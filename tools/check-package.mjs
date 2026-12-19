@@ -41,15 +41,18 @@
  * the exact path it examined, and every failure names the path and, where it has
  * one, the line.
  *
- * One assertion needs a documented exception, and it is the machine-path scan
- * (A14). Ten lines of vendored persona prose name absolute paths from the machine
- * the localization work was done on. They are tolerated at exactly those ten
- * enumerated positions and nowhere else, because the personas must stay
- * byte-identical to the source bundle and sanitizing them is therefore not
- * available; byte identity is the harder constraint. The scan still covers every
- * tracked file including this one, still fails on any new occurrence anywhere, and
- * fails if an allowlisted position stops matching, so the exception cannot rot into
- * a blanket exemption. See `MACHINE_PATH_ALLOWLIST` for the list and the reasons.
+ * One assertion keeps a documented rule, and it is the machine-path scan
+ * (A14). Ten lines of vendored persona prose previously named absolute paths
+ * from the machine the localization work was done on. That prose has been made
+ * portable: the personas now carry `<DSH_X_HOME>` and `<临时目录>` placeholders,
+ * so the scan is zero-tolerance. The list of exempt positions that once held
+ * those ten lines is now empty (`MACHINE_PATH_ALLOWLIST = []`, size 0), and the
+ * scan still covers every tracked file including this one, still fails on any
+ * occurrence anywhere, and still fails if a listed position stops matching, so
+ * the collection cannot rot into a blanket exemption. The personas are no longer
+ * pinned to the upstream content byte for byte: `PERSONA_TABLE` pins each
+ * persona to its measured byte count, and the pruning fingerprints in
+ * `test/persona-pruning.test.mjs` describe the reconstructed original.
  *
  * No absolute path appears in this file: the upstream license fingerprint can only
  * arrive through `--upstream-license`, `$OMO_UPSTREAM_LICENSE` or
@@ -70,23 +73,23 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.5.0',
+  version: '0.5.1',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
 /** The persona file names, in the order the frozen byte table lists them. */
 const PERSONA_TABLE = [
-  ['atlas.md', 41640],
-  ['explore.md', 4722],
-  ['hephaestus.md', 23411],
-  ['librarian.md', 11515],
-  ['metis.md', 10419],
-  ['momus.md', 8451],
-  ['multimodal-looker.md', 3593],
-  ['oracle.md', 7700],
-  ['prometheus.md', 50028],
-  ['sisyphus-junior.md', 4018],
-  ['sisyphus.md', 30423],
+  ['atlas.md', 41273],
+  ['explore.md', 4139],
+  ['hephaestus.md', 23095],
+  ['librarian.md', 10068],
+  ['metis.md', 10103],
+  ['momus.md', 8135],
+  ['multimodal-looker.md', 3277],
+  ['oracle.md', 7384],
+  ['prometheus.md', 49849],
+  ['sisyphus-junior.md', 3702],
+  ['sisyphus.md', 29797],
 ]
 
 /** Every entry `files[]` must cover, and the bare name it must never contain. */
@@ -94,6 +97,9 @@ const REQUIRED_FILES = [
   'plan-aware-persona.mjs',
   'index.js',
   'caveman-autoload.mjs',
+  'lib/caveman/catalog.mjs',
+  'lib/caveman/activation.mjs',
+  'lib/sisyphus-root-goal.mjs',
   'personas/',
   'skills/',
   'cordis.patch.yml',
@@ -236,17 +242,18 @@ const POSIX_HOME_PATH = /(?:^|[^A-Za-z0-9._-])(?:\/home\/[A-Za-z0-9._-]+\/|\/Use
 const WINDOWS_HOME_MARKER = '%' + 'USERPROFILE' + '%'
 
 /**
- * The only tracked positions where a machine path is tolerated, one entry per
- * known line, and the reason it is there.
+ * The tracked positions where a machine path would be exempt from the A14 scan,
+ * one entry per known line, and the reason it is there.
  *
- * These are ten lines of vendored persona prose that name absolute paths from the
- * machine the localization work was done on. They are tolerated for one reason:
- * the personas must stay byte-identical to the source bundle, and Todo 5, the
- * content-fidelity check and the final bundle audit all re-assert that identity,
- * so sanitizing the prose is not available. Byte identity is the harder
- * constraint, so the paths stay and the scan learns about them by name.
+ * The list is empty, deliberately. Ten lines of vendored persona prose used to
+ * name absolute paths from the machine the localization work was done on; that
+ * prose now carries `<DSH_X_HOME>` and `<临时目录>` placeholders, so no position
+ * is left to exempt. The personas are no longer required to match the upstream
+ * content byte for byte — `PERSONA_TABLE` pins each persona to its measured byte
+ * count and the pruning fingerprints in `test/persona-pruning.test.mjs` describe
+ * the reconstructed original of the edited prose.
  *
- * The list is deliberately enumerated rather than a directory exemption. A blanket
+ * An empty list is deliberately preferred over a directory exemption. A blanket
  * exemption over `personas/` would drop this assertion's protection across the
  * largest vendored surface, so a persona could later acquire a new machine path
  * unnoticed. With the list, a new occurrence anywhere still fails, and a stale
@@ -256,21 +263,10 @@ const WINDOWS_HOME_MARKER = '%' + 'USERPROFILE' + '%'
  * The reasons describe the shape and never reproduce a path, because this file is
  * itself covered by the scan below.
  */
-const MACHINE_PATH_ALLOWLIST = [
-  { path: 'personas/librarian.md', line: 252, reason: 'illustrative Windows temporary-directory example in a fenced block' },
-  { path: 'personas/prometheus.md', line: 361, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 371, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 382, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 398, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 414, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 425, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 441, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/prometheus.md', line: 453, reason: 'the source deployment recovery helper, quoted in an invocation template' },
-  { path: 'personas/sisyphus.md', line: 54, reason: 'the source deployment recovery helper, named in the assistant-recovery instruction' },
-]
+const MACHINE_PATH_ALLOWLIST = []
 
 /** The number of tolerated positions; asserted so the list cannot grow silently. */
-const MACHINE_PATH_ALLOWLIST_SIZE = 10
+const MACHINE_PATH_ALLOWLIST_SIZE = 0
 
 /** Does this line carry a machine path, by any of the markers? */
 const lineHasMachinePath = (line) =>
@@ -302,7 +298,7 @@ const LOCAL_CLASSES = [
   {
     id: 'baseline',
     description: 'the frozen pre-port baseline, which is the pre-port text and therefore carries every occurrence',
-    expect: 16,
+    expect: 26,
     matches: (path) => path === 'baseline/cordis.patch.yml',
   },
   {
@@ -638,6 +634,13 @@ function main() {
   for (const key of ['.', './persona', './cordis.patch.yml', './package.json']) {
     if (typeof exports[key] !== 'string') fail('A2', MANIFEST, `exports[${JSON.stringify(key)}] is missing; the eight persona anchors resolve <pkg>/package.json through createRequire and would throw ERR_PACKAGE_PATH_NOT_EXPORTED`)
   }
+  for (const [key, target] of Object.entries({
+    './caveman-catalog': './lib/caveman/catalog.mjs',
+    './caveman-activation': './lib/caveman/activation.mjs',
+    './sisyphus-root-goal': './lib/sisyphus-root-goal.mjs',
+  })) {
+    if (exports[key] !== target || !existsSync(join(ROOT, target))) fail('A2', MANIFEST, key + ' must resolve to ' + target)
+  }
   record('A2', MANIFEST, `exports keys: ${Object.keys(exports).join(', ')}`)
 
   // A3: exactly two self-reference rows — one per preset that mounts the persona plugin
@@ -883,7 +886,7 @@ function main() {
   // cover a real file inside them.
   const EXPECTED_SCOPE = {
     sul: ['personas/', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'baseline/cordis.patch.yml'],
-    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
+    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
   }
   // The two anchor lists below carry a property the entry-set comparison above does
   // not: each path here is checked against both blocks, so a path that is covered by
@@ -893,7 +896,7 @@ function main() {
   // its own module and skill, thirteen now — and a directory entry is anchored by a real
   // path inside it, so the prefix is proven to cover something rather than to exist.
   const SUL_ANCHORS = ['baseline/cordis.patch.yml', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'personas/atlas.md']
-  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
+  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
   const blockFor = (id) => scopeBlocks.find((block) => block.id === id)
   const blockCovers = (block, path) => block.entries.some((entry) => entryMatches(entry, path))
   for (const [id, expected] of Object.entries(EXPECTED_SCOPE)) {
@@ -983,9 +986,9 @@ function main() {
 
   // A16: the patch's shape, counted as substrings because the rows are indented.
   const patchLines = patchText.split('\n').length - (patchText.endsWith('\n') ? 1 : 0)
-  if (patchLines !== 1146) fail('A16', PATCH, `has ${patchLines} lines, expected 1146`)
+  if (patchLines !== 1206) fail('A16', PATCH, `has ${patchLines} lines, expected 1206`)
   const idRows = countOf(patchText, '- id:')
-  if (idRows !== 198) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 198 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
+  if (idRows !== 216) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 216 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
   record('A16', PATCH, `${patchLines} line(s), ${idRows} "- id:" occurrence(s)`)
 
   // A17: the three modules the package copies out of this repository, pinned by
@@ -1011,7 +1014,7 @@ function main() {
   const GATED_MODULES = [
     ['index.js', 'A32DF6CA6466FF522C972932A84A5D1AA43E212B0CD2B1E0E29DD4ACF4908F44'],
     ['plan-aware-persona.mjs', '319FDEBD1F2324FCC89696E2CCB1EE91DFDD0510DF48F77084E94D578D4ADEAE'],
-    ['caveman-autoload.mjs', 'B23B0835C854BF5D4FC1417B68E4543C89389C059D313B8A7E39E1D040EFE51C'],
+    ['caveman-autoload.mjs', 'D6A399568DB5ADEF7A6C4E175C58B84DE25AE474DE182DDED54C0576EE1114E2'],
   ]
   const gatedHashes = []
   for (const [moduleName, expectedHash] of GATED_MODULES) {
