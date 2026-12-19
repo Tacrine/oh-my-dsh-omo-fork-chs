@@ -52,6 +52,7 @@ if (!versions.includes(version)) {
     const runtimeManifest = join(runtime, '@deepseek-ai', 'dsh', 'package.json')
     const result = {
       version,
+      cell_id: arg('--cell-id') ?? 'local',
       runtime_path: runtime,
       status: 'blocked',
       exitCodes: {},

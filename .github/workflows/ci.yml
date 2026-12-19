@@ -140,7 +140,7 @@ jobs:
       - name: Assert all 20 cells passed
         shell: bash
         run: |
-          node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); if(files.length!==20) throw new Error('expected 20 artifacts, got '+files.length); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f))); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) throw new Error('matrix has non-pass row'); fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify({expected:20,cells:rows},null,2));"
+          node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); if(files.length!==20) throw new Error('expected 20 artifacts, got '+files.length); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f), 'utf8'))); if(rows.length!==new Set(rows.map(r=>r.cell_id||r.identity||r.runtime_path)).size) throw new Error('matrix rows are not unique'); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) throw new Error('matrix has non-pass row'); fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify({expected:20,cells:rows},null,2));"
       - name: Upload aggregate matrix
         uses: actions/upload-artifact@v4
         with:
