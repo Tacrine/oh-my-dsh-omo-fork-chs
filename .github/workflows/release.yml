@@ -51,10 +51,10 @@ jobs:
       # `--legacy-peer-deps` skips peer installation, so the include plugin's own
       # peers have to be named explicitly or the verifier cannot import it:
       # `@deepseek-ai/cordis-plugin-include` needs `@deepseek-ai/cordis-plugin-loader`,
-      # and that loader needs `@deepseek-ai/cordis`. js-yaml is pinned to ^4.1.0
-      # because the verifier imports `js-yaml/dist/js-yaml.mjs`, a v4 path.
-       - name: Install the verification runtime
-         run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.2.1 @deepseek-ai/cordis-plugin-loader@~1.2.1 @deepseek-ai/cordis@~4.2.1
+      # and that loader needs `@deepseek-ai/cordis`. The verifier imports Include's
+      # public parser from the same runtime, so no standalone YAML parser is needed.
+      - name: Install the verification runtime
+        run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.2.1 @deepseek-ai/cordis-plugin-loader@~1.2.1 @deepseek-ai/cordis@~4.2.1
 
       - name: Run the test suite
         run: npm test
