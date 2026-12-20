@@ -154,7 +154,7 @@ if (!versions.includes(version)) {
           create_goal: stdout.includes('create_goal'),
           get_goal: stdout.includes('get_goal'),
           update_goal: stdout.includes('update_goal'),
-          command: stdout.includes('rootCommand:true'),
+          command: stdout.includes('rootCommand:true') || stdout.includes('"rootCommand":true'),
           childRejected: stdout.includes('childCommand:false') || stdout.includes('childDenied'),
         }
         result.status = result.exitCodes.tests === 0 && result.pass > 0 && result.fail === 0 && result.skip === 0 && Object.values(result.goalCalls).every(Boolean) ? 'pass' : 'fail'
