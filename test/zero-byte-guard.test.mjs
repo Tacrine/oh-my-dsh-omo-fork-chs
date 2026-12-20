@@ -18,9 +18,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { scratchDir } from './helpers/scratch.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
 const TOOL = join(ROOT, 'tools', 'verify-patch.mjs')
@@ -31,7 +31,7 @@ const TOOL = join(ROOT, 'tools', 'verify-patch.mjs')
 // other was still writing fixtures into, and the sibling's next `writeFileSync`
 // then raised ENOENT. A private directory makes that interleaving impossible
 // rather than merely unlikely.
-const TMP = mkdtempSync(join(tmpdir(), 'omo-chs-qa-zero-byte-'))
+const TMP = scratchDir('omo-chs-qa-zero-byte-')
 const FIXTURE = join(TMP, 'all-nul.patch.yml')
 
 /** Run the verifier with `--legacy` pointed at the given file. */
@@ -48,45 +48,31 @@ function runVerify(legacyPath) {
   }
 }
 
-test.after(() => {
-  // The directory is this file's own, so removing it is the whole cleanup: there is
-  // no shared parent to hand back and nothing outside this path to touch.
-  rmSync(TMP, { recursive: true, force: true })
-})
-
 test('an all-NUL input is reported as corruption, with a non-zero exit', () => {
   mkdirSync(TMP, { recursive: true })
-  try {
-    // 4096 bytes, every one of them zero: a plausible size, no content.
-    writeFileSync(FIXTURE, Buffer.alloc(4096, 0))
-    assert.ok(existsSync(FIXTURE), 'the fixture must exist before the run')
+  // 4096 bytes, every one of them zero: a plausible size, no content.
+  writeFileSync(FIXTURE, Buffer.alloc(4096, 0))
+  assert.ok(existsSync(FIXTURE), 'the fixture must exist before the run')
 
-    const result = runVerify(FIXTURE)
+  const result = runVerify(FIXTURE)
 
-    assert.notEqual(result.status, 0, 'the verifier must exit non-zero on a corrupted input')
-    assert.match(result.stderr, /is corrupted/)
-    assert.match(result.stderr, /non-zero/)
-    assert.match(result.stderr, /all-nul\.patch\.yml/, 'the message must name the offending file')
-    assert.doesNotMatch(result.stdout, /DIFFERS/, 'a corruption must never be reported as a content difference')
-  } finally {
-    rmSync(FIXTURE, { force: true })
-  }
+  assert.notEqual(result.status, 0, 'the verifier must exit non-zero on a corrupted input')
+  assert.match(result.stderr, /is corrupted/)
+  assert.match(result.stderr, /non-zero/)
+  assert.match(result.stderr, /all-nul\.patch\.yml/, 'the message must name the offending file')
+  assert.doesNotMatch(result.stdout, /DIFFERS/, 'a corruption must never be reported as a content difference')
 })
 
 test('an empty input is reported as empty, with a non-zero exit', () => {
   const empty = join(TMP, 'empty.patch.yml')
   mkdirSync(TMP, { recursive: true })
-  try {
-    writeFileSync(empty, '')
-    const result = runVerify(empty)
-    assert.notEqual(result.status, 0, 'the verifier must exit non-zero on an empty input')
-    assert.match(result.stderr, /is empty/)
-  } finally {
-    rmSync(empty, { force: true })
-  }
+  writeFileSync(empty, '')
+  const result = runVerify(empty)
+  assert.notEqual(result.status, 0, 'the verifier must exit non-zero on an empty input')
+  assert.match(result.stderr, /is empty/)
 })
 
-test('the fixture directory is left empty afterwards', () => {
-  const leftovers = existsSync(TMP) ? readdirSync(TMP) : []
-  assert.deepEqual(leftovers, [], 'the zero-byte guard test must clean up after itself')
+test('fixture paths remain as retained evidence', () => {
+  assert.equal(existsSync(FIXTURE), true)
+  assert.equal(existsSync(join(TMP, 'empty.patch.yml')), true)
 })

@@ -51,9 +51,9 @@ The changes made to the upstream content, relative to upstream commit
    it used to accept was drained from ten entries to empty, and the gate fails on any new
    occurrence anywhere and also fails if a listed position is no longer needed. The personas
    are no longer required to match the upstream content byte for byte: each persona's byte
-   count is pinned to its measured size in `PERSONA_TABLE`, which is the constraint that
-   replaced byte identity. The paths are not reproduced here because this document is itself
-   covered by that scan.
+   count is pinned to its measured size, and the pruning fingerprints in
+   `test/persona-pruning.test.mjs` describe the reconstructed original of the edited prose.
+   The paths are not reproduced here because this document is itself covered by that scan.
 
 9. **A tool gate makes MCP servers opt-in, per workspace, inside the omo-fork preset.** The
    bundle mounts a new `tool-gate` module (this repository's own work, MIT-licensed) in the
@@ -71,6 +71,24 @@ The changes made to the upstream content, relative to upstream commit
    context, because a preset is mounted once and shared by every session. The re-entry
    guard, signature deduplication and per-agent child mount follow the same pattern as
    `dsh-skill-mcp-panel`'s `tool-filter` (MIT-licensed); the concept is reused, not the code.
+
+10. **The persona documents were pruned.** Only classified tool-reference lines were removed. Delegation examples and mixed responsibility, permission, and recovery instructions were retained.
+
+11. **Every subagent preset mounts the point-to-point messaging plugin, without
+    `interrupt_agent`.** The eight subagent presets this bundle declares — `omo-explore`,
+    `omo-librarian`, `omo-oracle`, `omo-momus`, `omo-metis`, `omo-sisyphus-junior`,
+    `omo-hephaestus` and `omo-multimodal-looker` — each carry one
+    `@deepseek-ai/dsh-tool-subagent-control` row configured `interrupt: false`. That single
+    configuration field registers `send_message`, `list_agents` and `wait_agent` while
+    omitting the `interrupt_agent` schema, so a subagent can address a sibling in the same
+    tree directly instead of routing through the session agent, and interruption stays
+    ancestor-only — which is also why the field is sound: none of these eight presets
+    declares a spawn row, so none of them has a descendant to interrupt. The two presets
+    that do create descendants, `omo-fork-chs` and `omo-sisyphus`, keep the plugin's
+    default `interrupt: true` and are unchanged. The comment block above the preset
+    declarations in `cordis.patch.yml` was rewritten to state this, and
+    `test/subagent-control-mount.test.mjs` pins the row count, the four-line shape, the
+    indentation and the leaf invariant.
 
 ## Attribution
 
@@ -115,6 +133,9 @@ baseline/README.md
 package.json
 caveman-autoload.mjs
 tool-gate.mjs
+lib/caveman/catalog.mjs
+lib/caveman/activation.mjs
+lib/sisyphus-root-goal.mjs
 skills/
 .gitignore
 .gitattributes

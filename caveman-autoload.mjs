@@ -115,11 +115,10 @@ function loaderText() {
 }
 
 /**
- * Register the skill and the section that points at it.
- *
- * @param ctx - the preset's agent scope context.
+ * Publish the skill in the mounting registry layer. This operation does not
+ * contribute any prompt text, so host-level discovery remains opt-in.
  */
-export function apply(ctx) {
+export function registerCatalog(ctx) {
   const content = readSkill()
   const description = readDescription(content)
 
@@ -127,9 +126,18 @@ export function apply(ctx) {
     () => ctx.skills.register({ name: SKILL_NAME, description, content, source: 'bundled' }),
     'caveman-autoload: skill',
   )
+}
 
+/** Register the activation instruction in the mounting preset's scope. */
+export function registerActivation(ctx) {
   ctx.effect(
     () => ctx.systemPrompt.section({ name: 'caveman:loader', order: 60, text: loaderText }),
     'caveman-autoload: loader section',
   )
+}
+
+/** Keep the original combined entry point for explicit third-party mounts. */
+export function apply(ctx) {
+  registerCatalog(ctx)
+  registerActivation(ctx)
 }

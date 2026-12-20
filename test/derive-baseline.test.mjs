@@ -27,7 +27,7 @@ const PACKAGE = '@tacrine_f/oh-my-dsh-omo-fork-chs'
  * `sisyphus.md` is absent by design: `omo-sisyphus` reads its persona through this
  * package's own `./persona` plugin, so that preset is a second self-reference row
  * instead of a ninth anchor. The two counts move together, which is why the total
- * pre-port occurrence count stays 16: 2 + 8 + 6.
+ * pre-port occurrence count is 26: 2 + 8 + 16.
  */
 const PERSONA_FILES = [
   'explore.md',
@@ -56,8 +56,10 @@ function minimalPatch() {
     `          - id: persona-plugin`,
     `            name: '${LOCAL_PACKAGE}/persona'`,
     ...PERSONA_FILES.map((file) => `          - id: row-${file}\n            persona: !!js process.getBuiltinModule('node:fs').readFileSync(${localAnchor(file)}, 'utf8')`),
-    `          - id: caveman-autoload`,
-    `            name: '${LOCAL_PACKAGE}/caveman'`,
+    `          - id: caveman-catalog`,
+    `            name: '${LOCAL_PACKAGE}/caveman-catalog'`,
+    ...Array.from({ length: 9 }, () => `            name: '${LOCAL_PACKAGE}/caveman-activation'`),
+    `            name: '${LOCAL_PACKAGE}/sisyphus-root-goal'`,
     `          - id: tool-gate`,
     `            name: '${LOCAL_PACKAGE}/tool-gate'`,
     `- insert:`,
@@ -84,10 +86,10 @@ function minimalPatch() {
   ].join('\n')
 }
 
-test('the inverse rewrite groups count exactly 2 / 8 / 6', () => {
+test('the inverse rewrite groups count exactly 2 / 8 / 16', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
-  assert.deepEqual(inverse.counts, { name: 2, persona: 8, comment: 6 })
+  assert.deepEqual(inverse.counts, { name: 2, persona: 8, comment: 16 })
 })
 
 test('forward then inverse returns the original text exactly', () => {
@@ -111,10 +113,10 @@ test('the derived baseline satisfies the baseline invariants', () => {
   assert.deepEqual(baselineProblems(inverse.text, inverse.counts), [])
 })
 
-test('the derived baseline carries sixteen pre-port occurrences', () => {
+test('the derived baseline carries twenty-six pre-port occurrences', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
-  assert.equal(inverse.text.split(LOCAL_PACKAGE).length - 1, 16)
+  assert.equal(inverse.text.split(LOCAL_PACKAGE).length - 1, 26)
   assert.equal(inverse.text.split(`'./node_modules/${LOCAL_PACKAGE}/personas/`).length - 1, 8)
   assert.equal(inverse.text.split(`name: '${LOCAL_PACKAGE}/persona'`).length - 1, 2)
 })

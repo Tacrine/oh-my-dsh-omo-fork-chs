@@ -638,15 +638,6 @@ FILES MODIFIED: [list]
 
 ## DSH 工具速查
 
-- 读取文件：`read`
-- 检索文件：`grep` / `glob`
-- 执行命令：`bash`（Windows 会话亦可用 `pwsh`）
-- 联网检索：`web_fetch` / `web_search`
-- 写入文件：`write` / `edit`
-- 派子代理：具名 `subagent_<name>`（explore → `subagent_explore` 等）
-- 待办清单：`todo_write`
-- 静态诊断：`lsp`
-- 加载技能：`skill(name="...")`
 - `$start-work`：用户在计划审批（`exit_plan_mode`）后开始执行——你永远不启动执行
 - 浏览器 / IDE 专有扩展工具：DSH 无对应——跳过相关步骤；QA 类步骤派常驻 QA lane `subagent_hephaestus`，视觉类派 `subagent_multimodal_looker`，不得自行 bash 复现
 - 后台任务：`job_output(job_id=...)` / `job_kill(job_id=...)`；继续子代理用 `send_message(agent_id="<child id>", message="...")`

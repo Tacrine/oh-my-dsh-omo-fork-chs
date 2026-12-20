@@ -73,6 +73,36 @@ test('the pattern is the same one the package check carries', () => {
   )
 })
 
+test('the tolerated-position allowlist in the package check is empty', () => {
+  // The allowlist is the only escape hatch the scan has. It was drained to zero once
+  // every committed file became portable, so it must stay an empty array paired with a
+  // size of zero: any entry re-added here would silently re-legalise a machine path.
+  const source = readFileSync(join(import.meta.dirname, '..', 'tools', 'check-package.mjs'), 'utf8')
+  assert.ok(
+    source.includes('const MACHINE_PATH_ALLOWLIST = []'),
+    'check-package.mjs must declare the tolerated-position allowlist as an empty array',
+  )
+  assert.ok(
+    source.includes('const MACHINE_PATH_ALLOWLIST_SIZE = 0'),
+    'check-package.mjs must declare the allowlist size as 0, keeping the constant in step with the array',
+  )
+  assert.equal(
+    /const MACHINE_PATH_ALLOWLIST = \[[^\]]*['"`]/.test(source),
+    false,
+    'the allowlist must not carry string entries; an exemption needs an explicit, reviewed declaration',
+  )
+})
+
+test('the lookbehind form counts one machine path while ignoring the URLs around it', () => {
+  // Distinct from the single-fixture cases above: this composes the fixture with
+  // surrounding URL and relative-path noise and counts matches, which is how the
+  // repository-wide scan actually consumes the pattern.
+  const sample = ['see https://a.b/docs for context', `artifact at ${drive('G', '\\', 'out\\file.txt')}`, 'and ./tools/x.mjs stays relative'].join('\n')
+  const matches = sample.match(new RegExp(MACHINE_PATH.source, 'g')) ?? []
+  assert.equal(matches.length, 1, 'exactly one machine path is counted in the sample')
+  assert.equal(matches[0], drive('G', '\\', ''), 'the counted match is the assembled drive-letter prefix')
+})
+
 test('the naive form would match a URL, which is why the lookbehind is required', () => {
   const naive = /[A-Za-z]:[\\/]/
   assert.equal(naive.test('https://a.b/'), true, 'the naive form reports a URL as a drive-letter path')

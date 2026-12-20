@@ -41,17 +41,18 @@
  * the exact path it examined, and every failure names the path and, where it has
  * one, the line.
  *
- * One assertion keeps a documented rule, and it is the machine-path scan (A14).
- * Ten lines of vendored persona prose previously named absolute paths from the
- * machine the localization work was done on. That prose has been made portable:
- * the personas now carry `<DSH_X_HOME>` and `<临时目录>` placeholders, so the scan
- * is zero-tolerance. The list of exempt positions that once held those ten lines is
- * now empty (`MACHINE_PATH_ALLOWLIST = []`, size 0), and the scan still covers
- * every tracked file including this one, still fails on any occurrence anywhere,
- * and still fails if a listed position stops matching, so the collection cannot
- * rot into a blanket exemption. The personas are no longer pinned to the upstream
- * content byte for byte: `PERSONA_TABLE` pins each persona to its measured byte
- * count, which is the constraint that replaced byte identity.
+ * One assertion keeps a documented rule, and it is the machine-path scan
+ * (A14). Ten lines of vendored persona prose previously named absolute paths
+ * from the machine the localization work was done on. That prose has been made
+ * portable: the personas now carry `<DSH_X_HOME>` and `<临时目录>` placeholders,
+ * so the scan is zero-tolerance. The list of exempt positions that once held
+ * those ten lines is now empty (`MACHINE_PATH_ALLOWLIST = []`, size 0), and the
+ * scan still covers every tracked file including this one, still fails on any
+ * occurrence anywhere, and still fails if a listed position stops matching, so
+ * the collection cannot rot into a blanket exemption. The personas are no longer
+ * pinned to the upstream content byte for byte: `PERSONA_TABLE` pins each
+ * persona to its measured byte count, and the pruning fingerprints in
+ * `test/persona-pruning.test.mjs` describe the reconstructed original.
  *
  * No absolute path appears in this file: the upstream license fingerprint can only
  * arrive through `--upstream-license`, `$OMO_UPSTREAM_LICENSE` or
@@ -72,23 +73,23 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.5.1',
+  version: '0.6.1',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
 /** The persona file names, in the order the frozen byte table lists them. */
 const PERSONA_TABLE = [
-  ['atlas.md', 41640],
-  ['explore.md', 4722],
-  ['hephaestus.md', 23411],
-  ['librarian.md', 11498],
-  ['metis.md', 10419],
-  ['momus.md', 8451],
-  ['multimodal-looker.md', 3593],
-  ['oracle.md', 7700],
-  ['prometheus.md', 50165],
-  ['sisyphus-junior.md', 4018],
-  ['sisyphus.md', 30413],
+  ['atlas.md', 41273],
+  ['explore.md', 4469],
+  ['hephaestus.md', 23425],
+  ['librarian.md', 10398],
+  ['metis.md', 10433],
+  ['momus.md', 8465],
+  ['multimodal-looker.md', 3607],
+  ['oracle.md', 7714],
+  ['prometheus.md', 49849],
+  ['sisyphus-junior.md', 4032],
+  ['sisyphus.md', 29797],
 ]
 
 /** Every entry `files[]` must cover, and the bare name it must never contain. */
@@ -96,6 +97,9 @@ const REQUIRED_FILES = [
   'plan-aware-persona.mjs',
   'index.js',
   'caveman-autoload.mjs',
+  'lib/caveman/catalog.mjs',
+  'lib/caveman/activation.mjs',
+  'lib/sisyphus-root-goal.mjs',
   'personas/',
   'skills/',
   'cordis.patch.yml',
@@ -243,10 +247,11 @@ const WINDOWS_HOME_MARKER = '%' + 'USERPROFILE' + '%'
  *
  * The list is empty, deliberately. Ten lines of vendored persona prose used to
  * name absolute paths from the machine the localization work was done on; that
- * prose now carries `<DSH_X_HOME>` and `<临时目录>` placeholders, so no position is
- * left to exempt. The personas are no longer required to match the upstream
+ * prose now carries `<DSH_X_HOME>` and `<临时目录>` placeholders, so no position
+ * is left to exempt. The personas are no longer required to match the upstream
  * content byte for byte — `PERSONA_TABLE` pins each persona to its measured byte
- * count, which is the constraint that replaced byte identity.
+ * count and the pruning fingerprints in `test/persona-pruning.test.mjs` describe
+ * the reconstructed original of the edited prose.
  *
  * An empty list is deliberately preferred over a directory exemption. A blanket
  * exemption over `personas/` would drop this assertion's protection across the
@@ -293,7 +298,7 @@ const LOCAL_CLASSES = [
   {
     id: 'baseline',
     description: 'the frozen pre-port baseline, which is the pre-port text and therefore carries every occurrence',
-    expect: 16,
+    expect: 26,
     matches: (path) => path === 'baseline/cordis.patch.yml',
   },
   {
@@ -629,6 +634,13 @@ function main() {
   for (const key of ['.', './persona', './cordis.patch.yml', './package.json']) {
     if (typeof exports[key] !== 'string') fail('A2', MANIFEST, `exports[${JSON.stringify(key)}] is missing; the eight persona anchors resolve <pkg>/package.json through createRequire and would throw ERR_PACKAGE_PATH_NOT_EXPORTED`)
   }
+  for (const [key, target] of Object.entries({
+    './caveman-catalog': './lib/caveman/catalog.mjs',
+    './caveman-activation': './lib/caveman/activation.mjs',
+    './sisyphus-root-goal': './lib/sisyphus-root-goal.mjs',
+  })) {
+    if (exports[key] !== target || !existsSync(join(ROOT, target))) fail('A2', MANIFEST, key + ' must resolve to ' + target)
+  }
   record('A2', MANIFEST, `exports keys: ${Object.keys(exports).join(', ')}`)
 
   // A3: exactly two self-reference rows — one per preset that mounts the persona plugin
@@ -874,7 +886,7 @@ function main() {
   // cover a real file inside them.
   const EXPECTED_SCOPE = {
     sul: ['personas/', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'baseline/cordis.patch.yml'],
-    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
+    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
   }
   // The two anchor lists below carry a property the entry-set comparison above does
   // not: each path here is checked against both blocks, so a path that is covered by
@@ -884,7 +896,7 @@ function main() {
   // its own module and skill, thirteen now — and a directory entry is anchored by a real
   // path inside it, so the prefix is proven to cover something rather than to exist.
   const SUL_ANCHORS = ['baseline/cordis.patch.yml', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'personas/atlas.md']
-  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
+  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
   const blockFor = (id) => scopeBlocks.find((block) => block.id === id)
   const blockCovers = (block, path) => block.entries.some((entry) => entryMatches(entry, path))
   for (const [id, expected] of Object.entries(EXPECTED_SCOPE)) {
@@ -974,9 +986,9 @@ function main() {
 
   // A16: the patch's shape, counted as substrings because the rows are indented.
   const patchLines = patchText.split('\n').length - (patchText.endsWith('\n') ? 1 : 0)
-  if (patchLines !== 1146) fail('A16', PATCH, `has ${patchLines} lines, expected 1146`)
+  if (patchLines !== 1206) fail('A16', PATCH, `has ${patchLines} lines, expected 1206`)
   const idRows = countOf(patchText, '- id:')
-  if (idRows !== 198) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 198 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
+  if (idRows !== 216) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 216 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
   record('A16', PATCH, `${patchLines} line(s), ${idRows} "- id:" occurrence(s)`)
 
   // A17: the three modules the package copies out of this repository, pinned by
@@ -1002,7 +1014,7 @@ function main() {
   const GATED_MODULES = [
     ['index.js', 'A32DF6CA6466FF522C972932A84A5D1AA43E212B0CD2B1E0E29DD4ACF4908F44'],
     ['plan-aware-persona.mjs', '319FDEBD1F2324FCC89696E2CCB1EE91DFDD0510DF48F77084E94D578D4ADEAE'],
-    ['caveman-autoload.mjs', 'B23B0835C854BF5D4FC1417B68E4543C89389C059D313B8A7E39E1D040EFE51C'],
+    ['caveman-autoload.mjs', 'D6A399568DB5ADEF7A6C4E175C58B84DE25AE474DE182DDED54C0576EE1114E2'],
   ]
   const gatedHashes = []
   for (const [moduleName, expectedHash] of GATED_MODULES) {

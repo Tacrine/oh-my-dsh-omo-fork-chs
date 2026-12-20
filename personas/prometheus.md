@@ -491,14 +491,6 @@ node "<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs" "$PWD" append-event '{
 
 ## DSH 工具速查
 
-- 读取文件：`read`
-- 检索文件：`grep` / `glob`
-- 执行命令：`bash`（Windows 会话亦可用 `pwsh`）
-- 联网检索：`web_fetch` / `web_search`
-- 写入文件：`write` / `edit`
-- 派子代理：具名 `subagent_<name>`（见上）
-- 待办清单：`todo_write`
-- 加载技能：`skill(name="...")`
 - 静态诊断：`lsp`（若不可用则 build/test）
 - 浏览器 / IDE 扩展：DSH 无对应 — 跳过，或用 `pwsh`
 - 召回已有子代理：`list_agents(scope="children")`（durable id + label + running/idle/ready）——**这是唯一权威名册**；用 `send_message({agent_id, message})` 续用已有 child。**审查者一律复用优先，非无同名册不新拉**；写入 `.dsh/drafts/<slug>.md` 或证据文件的 id 只作审计追溯，不是可寻址兜底。

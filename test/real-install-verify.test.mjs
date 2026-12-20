@@ -54,10 +54,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { closeSync, existsSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { scratchDir } from './helpers/scratch.mjs'
 
 /** This repository, one level up from `test/`. */
 const ROOT = join(import.meta.dirname, '..')
@@ -116,13 +116,13 @@ const ALLOWED_PROMPT_VARIABLES = new Set(['provider', 'model'])
 /**
  * The host-plane plugin row and the skill it ships.
  *
- * `id: caveman-autoload` is the only thing about the caveman loader a dump can
+ * `id: caveman-catalog` is the only thing about the caveman loader a dump can
  * answer. `--dump-config` composes the tree without booting and without
  * evaluating `!!js`, so it never contains the section text or the module's
  * strings: a dump can show the ROW, never the word `ultra`. Anything about the
  * default level is asserted on the installed bytes below.
  */
-const CAVEMAN_PLUGIN_ID = 'caveman-autoload'
+const CAVEMAN_PLUGIN_ID = 'caveman-catalog'
 const CAVEMAN_SKILL_NAME = 'caveman-ultra'
 const CAVEMAN_SKILL_SEGMENTS = ['skills', 'caveman-ultra', 'SKILL.md']
 
@@ -359,11 +359,25 @@ const installedSkillOf = (home) => join(profileDirOf(home), 'node_modules', PACK
 /**
  * Register the installed package as a profile bundle.
  *
- * `dsh plugin add` installs the package but does **not** add it to
+ * rc4 `dsh plugin add` installs the package and automatically adds it to
  * `dsh.profile.bundles`; only that list decides which bundles contribute preset
- * rows to the composed tree. Without this step the dump is green-and-empty, which
- * is exactly what the negative case below proves.
+ * rows to the composed tree. The negative case removes that row explicitly, then
+ * the positive case adds it back through this helper.
  */
+function unregisterBundle(home, where) {
+  const manifestPath = join(profileDirOf(home), 'package.json')
+  assert.ok(
+    existsSync(manifestPath),
+    `${where}: the profile manifest is not where the install layout claims it should be (${manifestPath})`,
+  )
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const bundles = manifest.dsh?.profile?.bundles
+  if (Array.isArray(bundles)) {
+    manifest.dsh.profile.bundles = bundles.filter(name => name !== PACKAGE_NAME)
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
+}
+
 function registerBundle(home, where) {
   const manifestPath = join(profileDirOf(home), 'package.json')
   assert.ok(
@@ -384,14 +398,15 @@ function registerBundle(home, where) {
  * inside a home this function owns and removes.
  */
 async function verifySource(t, source) {
-  const home = mkdtempSync(join(tmpdir(), 'omo-chs-verify-'))
+  const home = scratchDir('omo-chs-verify-')
   const stderrPath = join(home, 'dump-stderr.log')
   try {
     installInto(home, source)
+    unregisterBundle(home, source.label)
 
-    // Negative case: installed but not registered, the dump must not name the
-    // preset. This is what proves the positive dump assertion below is not
-    // vacuous: the only difference between the two dumps is the bundle list.
+    // Negative case: installed but explicitly unregistered, the dump must not
+    // name the preset. This proves positive dump assertion is not vacuous: only
+    // bundle list differs between dumps.
     const beforeRegistration = dumpConfig(home, stderrPath)
     assert.equal(beforeRegistration.stderrBytes, 0, `${source.label}: the pre-registration dump wrote to stderr`)
     assert.equal(
@@ -410,14 +425,14 @@ async function verifySource(t, source) {
     registerBundle(home, source.label)
     const afterRegistration = dumpConfig(home, stderrPath)
     assert.equal(afterRegistration.stderrBytes, 0, `${source.label}: the dump must be silent on stderr`)
-    // Host-plane row: the caveman loader is mounted at the bundle root, so it must
+    // Host-plane row: the catalog is mounted at the bundle root, so it must
     // appear in the composed tree as a row of its own, once. Nothing about `ultra`
     // is asserted here — the dump carries no section text and never interpolates.
     assert.equal(
       countLiteralToken(afterRegistration.stdout, `id: ${CAVEMAN_PLUGIN_ID}`),
       1,
       `${source.label}: the composed tree must carry the host-plane row "id: ${CAVEMAN_PLUGIN_ID}" exactly ` +
-        'once; the plugin row is what mounts the loader for every session',
+        'once; this row publishes the skill without activating it',
     )
     assert.equal(
       countLiteralToken(afterRegistration.stdout, `id: ${PRESET_ID}`),
@@ -429,6 +444,10 @@ async function verifySource(t, source) {
       1,
       `${source.label}: the preset must keep order ${PRESET_ORDER}`,
     )
+    for (const [id, count] of [['caveman-autoload', 9], ['sisyphus-root-goal', 1]]) {
+      assert.equal(countLiteralToken(beforeRegistration.stdout, 'id: ' + id), 0, source.label + ': unexpected pre-registration ' + id)
+      assert.equal(countLiteralToken(afterRegistration.stdout, 'id: ' + id), count, source.label + ': wrong mount count for ' + id)
+    }
     for (const preset of SUBAGENT_PRESETS) {
       assert.equal(
         countLiteralToken(afterRegistration.stdout, `agentPreset: ${preset}`),
@@ -440,8 +459,9 @@ async function verifySource(t, source) {
     // A substring count, not a read proof: it shows each persona is named in the
     // composed tree, not that its anchor expression resolves at mount time.
     for (const persona of PERSONA_FILES) {
+      const marker = persona === 'sisyphus.md' ? `default: ${persona}` : `'${persona}'`
       assert.ok(
-        afterRegistration.stdout.includes(`'${persona}'`),
+        afterRegistration.stdout.includes(marker),
         `${source.label}: the composed tree never names personas/${persona}`,
       )
     }
@@ -485,7 +505,7 @@ async function verifySource(t, source) {
         'deployment has no such command, so a body that quotes it instructs the model to run nothing',
     )
   } finally {
-    rmSync(home, { recursive: true, force: true })
+    t.diagnostic(`retained scratch path: ${home}`)
   }
 }
 

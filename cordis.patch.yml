@@ -108,6 +108,8 @@
 
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
 
           - id: tool-gate
             name: '@tacrine_f/oh-my-dsh-omo-fork-chs/tool-gate'
@@ -373,13 +375,19 @@
 #   B. writable execution (sisyphus-junior, hephaestus, sisyphus): A plus todo and present.
 #   C. vision (multimodal-looker): fs (write/edit off) + compaction only.
 #
-# Two presets mount `delegation` (with `workflow-ptc`, `tool-workflow`, `tool-ralph`)
-# plus `tool-ask-user` and `planning`/`plan-mode`: the main `omo-fork-chs` preset and
-# `omo-sisyphus`, the deep-work preset, which is the single two-identity superset. The
-# other subagent presets mount none of them; for those eight the absence is their deny
-# list. `command-goal` and `tool-goal` stay on the HOST plane for every preset, so their
-# absence here is architectural, not a deny decision; `tool-todo` and `present` appear
-# exactly in template B.
+# Every template also carries the messaging row: all ten presets mount
+# `dsh-tool-subagent-control`, whose single row registers `send_message`,
+# `list_agents` and `wait_agent`. The eight subagent presets mount it with
+# `interrupt: false`, which drops the `interrupt_agent` schema they could never use:
+# interruption stays ancestor-only, and a preset with no spawn row has no descendant.
+#
+# Only two presets mount the rest of that group — the spawn rows, `workflow-ptc`,
+# `tool-workflow`, `tool-ralph`, `tool-ask-user` and `planning`/`plan-mode`: the main
+# `omo-fork-chs` preset and `omo-sisyphus`, the deep-work preset, which is the single
+# two-identity superset and can therefore create and interrupt descendants.
+# `command-goal` and `tool-goal` are mounted by the main preset alone; `omo-sisyphus`
+# reaches them through `sisyphus-root-goal`, which grants them to its verified
+# deep-work root only. `tool-todo` and `present` appear exactly in template B.
 #
 # Persona rows are now split two ways: eight subagent presets still read their persona
 # through `dsh-persona`'s `prefix:` (the field 0.2.2 requires for a persona that is not a
@@ -429,6 +437,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -451,6 +461,10 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-librarian
@@ -492,6 +506,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -514,6 +530,10 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-oracle
@@ -555,6 +575,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -577,6 +599,10 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-momus
@@ -618,6 +644,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -640,6 +668,10 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-metis
@@ -681,6 +713,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -703,6 +737,10 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-sisyphus-junior
@@ -744,6 +782,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -774,6 +814,10 @@
                   tailChars: 1024
               - id: tool-gate
                 name: '@tacrine_f/oh-my-dsh-omo-fork-chs/tool-gate'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-hephaestus
@@ -815,6 +859,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -845,6 +891,10 @@
                   tailChars: 1024
               - id: tool-gate
                 name: '@tacrine_f/oh-my-dsh-omo-fork-chs/tool-gate'
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
     - id: preset-omo-sisyphus
@@ -861,6 +911,10 @@
               default: 'sisyphus.md'
               plan: 'prometheus.md'
               suffix: Your working directory is the session workspace.
+          # This row grants nothing on the shared preset layer. Only a verified
+          # top-level agent receives the native command and model tools.
+          - id: sisyphus-root-goal
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/sisyphus-root-goal'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -911,6 +965,8 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+          - id: caveman-autoload
+            name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-activation'
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
@@ -1140,7 +1196,11 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
 
 - insert:
-    - id: caveman-autoload
-      name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman'
+    - id: caveman-catalog
+      name: '@tacrine_f/oh-my-dsh-omo-fork-chs/caveman-catalog'
