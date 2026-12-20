@@ -242,7 +242,10 @@ test('installed registries: same-preset sibling scopes, goal handlers and automa
   const scope = mod('dsh-scope')
   const host = new (mod('cordis').Context)()
   const handles = []
-  const mount = async (ctx, plugin) => {
+  const mount = async (ctx, module) => {
+    const plugin = typeof module === 'function' ? module : module.default ?? (typeof module.apply === 'function'
+      ? { name: module.name, inject: module.inject, Config: module.Config, apply: module.apply }
+      : module)
     const fiber = ctx.plugin(plugin)
     handles.push(() => fiber.dispose())
     await fiber.inertia
@@ -262,12 +265,14 @@ test('installed registries: same-preset sibling scopes, goal handlers and automa
     for (const r of rows.filter(r => r.config?.toolName === 'subagent_sisyphus')) assert.equal(r.config.agentPreset, role)
   }
   assert.equal(declarations.filter(r => r.name === adapter).length, 0)
-  for (const n of ['dsh-session', 'dsh-session-projection', 'dsh-agent', 'dsh-system-prompt',
+  for (const n of ['dsh-session-data-persisted', 'dsh-session-store', 'dsh-session-projection', 'dsh-agent', 'dsh-system-prompt',
     'dsh-tools', 'dsh-commands', 'dsh-goal', 'dsh-goal-round-driver']) {
     await mount(host, mod(n).default ?? mod(n))
   }
+  await mount(host, mod('dsh-tool-registry-native'))
   const owner = {}, other = {}, preset = scope.createScope(host, owner)
   handles.push(() => preset.dispose())
+  await mount(preset.ctx, mod('dsh-tool-registry-native'))
   // Only preset lookup, agent façade and the model turn producer are fixtures.
   // The store, event log, goal authority, tool/command layers and scheduler are installed DSH.
   host.provide('agentPresets', { composedPreset: c => scope.scopeParentOf(scope.scopeOf(c)) === owner ? role : 'omo-fork-chs' })
@@ -275,11 +280,16 @@ test('installed registries: same-preset sibling scopes, goal handlers and automa
     apply(ctx) { install(ctx, scope, mod('dsh-tool-goal').apply, mod('dsh-command-goal').apply) } })
   const atlasScope = scope.createScope(host, other)
   handles.push(() => atlasScope.dispose())
+  await mount(atlasScope.ctx, mod('dsh-tool-registry-native'))
   await mount(atlasScope.ctx, mod('dsh-command-goal'))
   await mount(atlasScope.ctx, mod('dsh-tool-goal'))
   const queued = []
   async function make(id, parent, meta) {
-    const session = host.sessions.create(id, { meta })
+    const data = await host.sessionData.create(id, meta)
+    const session = host.sessions.prepare(data, { mode: 'create' })
+    const detach = host.sessions.enter(session)
+    handles.push(detach)
+    host.sessions.announce(session)
     const a = { id, session, status: 'running', followup: msg => queued.push(msg),
       inbox: { nextStep: [], nextTurn: [], remove() {} } }
     const binding = scope.createScope(host, a, { parent })
@@ -294,11 +304,14 @@ test('installed registries: same-preset sibling scopes, goal handlers and automa
   assert.ok(!Object.hasOwn(root.session.header, 'delegationDepth'))
   assert.ok(Object.isFrozen(root.session.header))
   assert.equal(host.sessions.get(root.id), root.session)
-  const resolve = agent => host.tools.resolve({agent, modelSelection: {}, signal: new AbortController().signal})
+  const resolve = async agent => ({
+    view: scope => new Map(host.tools.getAll(scope).map(definition => [definition.name, definition])),
+    dispose() {},
+  })
   const exec = async (a, tool, args) => {
     const step = await resolve(a)
     try {
-      const def = host.tools.executable(tool, a, step)
+      const def = host.tools.get(tool, a)
       if (!def) throw new Error('not admitted: ' + tool)
       return await host.agents.withInitiator(a, () => def.execute(args, { agent: a, deferContext() {} }))
     } finally { step.dispose() }
@@ -315,7 +328,7 @@ test('installed registries: same-preset sibling scopes, goal handlers and automa
   assert.equal(host.commands.find(child, 'goal'), undefined)
   for (const name of names) {
     await assert.rejects(exec(child, name, {}), /not admitted/)
-    assert.equal(host.tools.executable(name, child), undefined)
+    assert.equal(host.tools.get(name, child), undefined)
   }
   assert.equal(host.goals.get(atlas), undefined)
   assert.equal(host.goals.get(child), undefined)

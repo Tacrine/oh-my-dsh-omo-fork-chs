@@ -73,22 +73,22 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.5.1',
+  version: '0.6.0',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
 /** The persona file names, in the order the frozen byte table lists them. */
 const PERSONA_TABLE = [
   ['atlas.md', 41273],
-  ['explore.md', 4139],
-  ['hephaestus.md', 23095],
-  ['librarian.md', 10068],
-  ['metis.md', 10103],
-  ['momus.md', 8135],
-  ['multimodal-looker.md', 3277],
-  ['oracle.md', 7384],
+  ['explore.md', 4469],
+  ['hephaestus.md', 23425],
+  ['librarian.md', 10398],
+  ['metis.md', 10433],
+  ['momus.md', 8465],
+  ['multimodal-looker.md', 3607],
+  ['oracle.md', 7714],
   ['prometheus.md', 49849],
-  ['sisyphus-junior.md', 3702],
+  ['sisyphus-junior.md', 4032],
   ['sisyphus.md', 29797],
 ]
 

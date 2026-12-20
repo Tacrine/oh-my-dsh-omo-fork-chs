@@ -359,11 +359,25 @@ const installedSkillOf = (home) => join(profileDirOf(home), 'node_modules', PACK
 /**
  * Register the installed package as a profile bundle.
  *
- * `dsh plugin add` installs the package but does **not** add it to
+ * rc4 `dsh plugin add` installs the package and automatically adds it to
  * `dsh.profile.bundles`; only that list decides which bundles contribute preset
- * rows to the composed tree. Without this step the dump is green-and-empty, which
- * is exactly what the negative case below proves.
+ * rows to the composed tree. The negative case removes that row explicitly, then
+ * the positive case adds it back through this helper.
  */
+function unregisterBundle(home, where) {
+  const manifestPath = join(profileDirOf(home), 'package.json')
+  assert.ok(
+    existsSync(manifestPath),
+    `${where}: the profile manifest is not where the install layout claims it should be (${manifestPath})`,
+  )
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const bundles = manifest.dsh?.profile?.bundles
+  if (Array.isArray(bundles)) {
+    manifest.dsh.profile.bundles = bundles.filter(name => name !== PACKAGE_NAME)
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
+}
+
 function registerBundle(home, where) {
   const manifestPath = join(profileDirOf(home), 'package.json')
   assert.ok(
@@ -388,10 +402,11 @@ async function verifySource(t, source) {
   const stderrPath = join(home, 'dump-stderr.log')
   try {
     installInto(home, source)
+    unregisterBundle(home, source.label)
 
-    // Negative case: installed but not registered, the dump must not name the
-    // preset. This is what proves the positive dump assertion below is not
-    // vacuous: the only difference between the two dumps is the bundle list.
+    // Negative case: installed but explicitly unregistered, the dump must not
+    // name the preset. This proves positive dump assertion is not vacuous: only
+    // bundle list differs between dumps.
     const beforeRegistration = dumpConfig(home, stderrPath)
     assert.equal(beforeRegistration.stderrBytes, 0, `${source.label}: the pre-registration dump wrote to stderr`)
     assert.equal(
@@ -444,8 +459,9 @@ async function verifySource(t, source) {
     // A substring count, not a read proof: it shows each persona is named in the
     // composed tree, not that its anchor expression resolves at mount time.
     for (const persona of PERSONA_FILES) {
+      const marker = persona === 'sisyphus.md' ? `default: ${persona}` : `'${persona}'`
       assert.ok(
-        afterRegistration.stdout.includes(`'${persona}'`),
+        afterRegistration.stdout.includes(marker),
         `${source.label}: the composed tree never names personas/${persona}`,
       )
     }

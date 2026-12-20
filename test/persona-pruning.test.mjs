@@ -24,8 +24,8 @@ const frozen = {
     ]
   },
   "explore.md": {
-    "bytes": 4722,
-    "sha256": "73307ec3056feafe0e0f0a11a7ad18e80667f14592f79bdb6c63b1c145bf8181",
+    "bytes": 5052,
+    "sha256": "c905be3ed7207d6b5c1498a6a19833a4a3b38af9fb82cb1c176d28f396cf9b05",
     "insertions": [
       [
         2718,
@@ -38,8 +38,8 @@ const frozen = {
     ]
   },
   "hephaestus.md": {
-    "bytes": 23411,
-    "sha256": "ffba7e31e2307dc00516ff968da8e490eca8ffcbb57ca6c4e2ab996a78d5ddaf",
+    "bytes": 23741,
+    "sha256": "96d91262ccffda64f912cef588d1f624a365a8af719f3b123d0c22883dcda552",
     "insertions": [
       [
         21353,
@@ -48,8 +48,8 @@ const frozen = {
     ]
   },
   "librarian.md": {
-    "bytes": 11498,
-    "sha256": "0ad0650864c12ff2acc6f1834fcd2fd12fdba4f900b65fff9b8b95b52a173bd6",
+    "bytes": 11828,
+    "sha256": "86f9e85ea67cbdba35c8c309cca534621b4b5fcbb8bc11794f2e14cfc77596d9",
     "insertions": [
       [
         6846,
@@ -62,8 +62,8 @@ const frozen = {
     ]
   },
   "metis.md": {
-    "bytes": 10419,
-    "sha256": "0656a4da82e95efab4066ae4eac714cc46a2516c77078208a9dcd659124986d9",
+    "bytes": 10749,
+    "sha256": "08df9e0a4a630cbf69353e896f9d99955c95ec59ceae331796b86eb85bd7cfbf",
     "insertions": [
       [
         8975,
@@ -72,8 +72,8 @@ const frozen = {
     ]
   },
   "momus.md": {
-    "bytes": 8451,
-    "sha256": "b5fc63874f1a1f1bb54b280b3f36870ac04041af4d728bcc17640bc6c67a0b4b",
+    "bytes": 8781,
+    "sha256": "b6974ee673e60e2612c47b0884564238ee8a55af5c597c05fab5203c7c2c845e",
     "insertions": [
       [
         7007,
@@ -82,8 +82,8 @@ const frozen = {
     ]
   },
   "multimodal-looker.md": {
-    "bytes": 3593,
-    "sha256": "fe9f2b3e131e563b81e606e438a9526ab049778052ac5a6f5f455a4092bc600b",
+    "bytes": 3923,
+    "sha256": "99d317f178824e5f034a0d087b01e07bad35f786b1b44ca524f1b109a0cc05d4",
     "insertions": [
       [
         2149,
@@ -92,8 +92,8 @@ const frozen = {
     ]
   },
   "oracle.md": {
-    "bytes": 7700,
-    "sha256": "6bcc1f003c530bf768752638530eb41689ab99c29c3ba21b55ce4b67487c3727",
+    "bytes": 8030,
+    "sha256": "2bd0de2998317ca7aa65e948c17ac07250e2bd6cb146f286bb78a4a355f11155",
     "insertions": [
       [
         6256,
@@ -112,8 +112,8 @@ const frozen = {
     ]
   },
   "sisyphus-junior.md": {
-    "bytes": 4018,
-    "sha256": "950e9d2b8f457ab7334627104094a1b0206196bc87096d074dd7182e5e78ab52",
+    "bytes": 4348,
+    "sha256": "eb3aac8748210c93028253cca8fd372fe27cc333181475cbe46dd80e6fb81089",
     "insertions": [
       [
         2574,

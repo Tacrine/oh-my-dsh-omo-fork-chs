@@ -4,7 +4,7 @@
 [![license: SUL-1.0 (content) + MIT (packaging)](https://img.shields.io/badge/license-SUL--1.0_(content)_%2B_MIT_(packaging)-orange)](#许可)
 [![node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-blue)](#peer-模型)
 
-`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
+`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。当前工作区包版本：**0.6.0**。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
 patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、26 条 peer 依赖。
 
 双身份：**Atlas** 是常驻指挥者，不亲自实现、验证或审查，只读计划、notepad 与证据并把工作单元委派给具名子代理；**Prometheus** 是规划 doctrine，会话进入 plan 模式（`/plan`）时身份在整个规划会话期间切换过去。

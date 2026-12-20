@@ -55,7 +55,7 @@ test('all DSH peer ranges accept 0.3.x and preserve 0.2.2-rc.5', () => {
 })
 
 test('engines declare DSH and preserve Node range', () => {
-  assert.equal(manifest.version, '0.5.1')
+  assert.equal(manifest.version, '0.6.0')
   assert.equal(manifest.engines.node, '^22.19.0 || >=24.0.0')
   assert.equal(satisfies('0.2.2-rc.5', manifest.engines.dsh), true)
   for (const version of dshVersions) assert.equal(satisfies(version, manifest.engines.dsh), true, `engines.dsh rejects ${version}`)

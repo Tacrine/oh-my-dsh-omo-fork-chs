@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+当前工作区目标包版本：**0.6.0**。
+
 ### Added
 
 - **DSH 0.3.x compatibility contract and isolated matrix tooling.** All 25 DSH peer ranges preserve 0.2.x and accept `0.3.0-alpha.1`, `rc.1` through `rc.4`, plus the future `0.3.0` contract. Added `test/dsh-compat-manifest.test.mjs`, `tools/verify-dsh-compat.mjs`, and `tools/check-ci-matrix.mjs`.

@@ -186,6 +186,8 @@ test('isolated DSH registry plus conditional loopback peer', {
     return fiber
   }
   t.after(async () => { for (const f of fibers.reverse()) await f.dispose() })
+  await mount(root,req('@deepseek-ai/dsh-session-data-persisted').default)
+  await mount(root,req('@deepseek-ai/dsh-session-projection').default)
   await mount(root,prompt.default)
   await mount(root,req('@deepseek-ai/dsh-skill').default)
   async function mountRows(ctx,entries) {
@@ -203,10 +205,13 @@ test('isolated DSH registry plus conditional loopback peer', {
     ? hookOutput(readFileSync(process.env.DSH_TEST_CONTEXT_HOOK,'utf8'),cwd,home,rule) : undefined
   if (hook === undefined) await t.test('SessionStart output and damage controls',
     {skip:'DSH_TEST_CONTEXT_HOOK not configured; hook integration unverified'}, () => {})
-  // Real runtime renderer; directory projection is a fixture, not a running Session.
-  const wd = req('@deepseek-ai/dsh-working-directory').WorkingDirectoryService.prototype
-  root.systemPrompt.context({name:'working-directory:current',order:100,
-    text:({agent}) => agent ? wd.contextText.call({get:s => s.cwd},agent.session) : ''})
+  // Real runtime renderer and directory lookup; projection state is a fixture, not a running Session.
+  const wd = Object.create(req('@deepseek-ai/dsh-working-directory').WorkingDirectoryService.prototype)
+  wd.defaultDirectory = cwd
+  wd.workingDirectoryProjectionHandle = {stateOf: session => session.cwd ?? null}
+  root.systemPrompt.context({name:'working-directory:current',order:root.systemPrompt.getContextOrder('WORKING_DIRECTORY'),
+    required:true,interpolate:false,
+    text:({agent}) => agent ? `Current working directory: ${JSON.stringify(wd.get(agent.session))}.` : ''})
 
   const onId = 'omo-explore', offId = 'omo-multimodal-looker'
   const base = presets.find(r => r.config.id === onId)
@@ -253,7 +258,8 @@ test('isolated DSH registry plus conditional loopback peer', {
   const phase = [], toolPlugin = req('@deepseek-ai/dsh-tool-skill')
   let tool
   toolPlugin.apply({tools:{register:r => {tool = r},get:() => tool},skills:root.skills,
-    workingDirectory:{ensure:async () => cwd}, on:(event,fn) => {assert.equal(event,'agent/pre-step'); phase.push(fn)} })
+    workingDirectory:{host:() => undefined,get:() => cwd,ensure:async () => cwd},get:() => undefined,
+    on:(event,fn) => {assert.equal(event,'agent/pre-step'); phase.push(fn)} })
   const testedNegativeModes = new Set()
   for (const [id,manual] of [[onId,false],[offId,false],[onId,false],[offId,false],[disabled.config.id,false],[disabled.config.id,true]]) {
     const {key,on,hasTool} = scopes.get(id)

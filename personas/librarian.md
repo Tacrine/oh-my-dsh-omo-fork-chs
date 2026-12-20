@@ -290,6 +290,10 @@ search GitHub code(query: "useQuery")
 - 浏览器 / IDE 扩展：DSH 无对应 — 跳过，或用 `pwsh`
 - 后台任务：`job_output` / `job_kill`；续子代理用 `send_message`
 
+### 同树 P2P 通信
+
+需要查找或联系同树 sibling 时，先用 `list_agents` 查当前名册，再用 `send_message` 直接发给目标；禁止经 Atlas/parent 转发。此段是对上文工具范围的 P2P 例外。`interrupt_agent` 仅 ancestor 可用；leaf/subagent 没有该工具，也没有可中断的后代。
+
 <caveman-mode>
 本会话你产出的每一次回复都强制使用此默认风格。不可协商。
 
