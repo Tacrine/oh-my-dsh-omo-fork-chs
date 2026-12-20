@@ -178,12 +178,20 @@ jobs:
 
           const evidencePath = `.dsh/evidence/rc03-adaptation/5-runtime-${process.env.DSH_EXPECTED_VERSION}-${process.env.DSH_CELL_ID}.json`
           const workspace = process.env.GITHUB_WORKSPACE ?? ''
-          const redact = (value) => {
-            let text = String(value ?? '').replace(/\s+/g, ' ').trim()
+          const sanitize = (value) => {
+            let text = String(value ?? '')
             if (workspace) text = text.split(workspace).join('<workspace>')
             text = text.replace(/[A-Za-z]:[\\/][^\s"']+/g, '<path>')
             text = text.replace(/\/(?:home|Users|runner|opt|tmp|workspace)[^\s"']*/g, '<path>')
-            return text.slice(0, 1000) || '(none)'
+            text = text.replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1<redacted>')
+            text = text.replace(/((?:token|secret|password|authorization|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1<redacted>')
+            return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
+          }
+          const redact = (value, limit = 1000) => sanitize(value).replace(/\s+/g, ' ').trim().slice(0, limit) || '(none)'
+          const redactBlock = (value, limit = 4096) => {
+            const text = String(value ?? '').replace(/\r/g, '')
+            const sanitized = sanitize(text).replace(/\n{3,}/g, '\n\n')
+            return sanitized.slice(0, limit) || '(none)'
           }
 
           let result
@@ -198,6 +206,9 @@ jobs:
           }
 
           const exitCodes = JSON.stringify(result.exitCodes ?? {})
+          const failedTests = Array.isArray(result.failed_tests) ? result.failed_tests : []
+          const failedTestsText = failedTests.length ? failedTests.join('\n') : '(none)'
+          const outputTail = result.output_tail ?? '(none)'
           const fields = [
             `status=${redact(result.status)}`,
             `reason=${redact(result.reason)}`,
@@ -206,8 +217,10 @@ jobs:
             `fail=${Number(result.fail ?? 0)}`,
             `skip=${Number(result.skip ?? 0)}`,
             `stderr=${redact(result.stderr)}`,
+            `failed_tests=${redact(failedTestsText, 4096).replace(/\n/g, ' | ')}`,
+            `output_tail=${redact(outputTail, 4096)}`,
           ]
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Compat runtime diagnostics\n\n- cell: \`${redact(process.env.DSH_CELL_ID)}\`\n- ${fields.join('\n- ')}\n`)
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Compat runtime diagnostics\n\n- cell: \`${redact(process.env.DSH_CELL_ID)}\`\n- ${fields.slice(0, 7).join('\n- ')}\n- failed_tests:\n${failedTests.map((test) => `  - ${redact(test, 4096)}`).join('\n') || '  - (none)'}\n- output_tail:\n\n\`\`\`\n${redactBlock(outputTail)}\n\`\`\`\n`)
           process.stdout.write(`::error title=compat runtime::${fields.join('; ')}\n`)
           NODE
       - name: Upload runtime evidence

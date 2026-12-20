@@ -7,6 +7,8 @@ const ROOT = resolve(import.meta.dirname, '..')
 const EVIDENCE = join(ROOT, '.dsh', 'evidence', 'rc03-adaptation')
 const SCRATCH = join(ROOT, '.dsh-verify', 'scratch')
 const versions = ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']
+const MAX_FAILED_TESTS = 20
+const MAX_OUTPUT_TAIL_BYTES = 4096
 
 function arg(name) {
   const index = process.argv.indexOf(name)
@@ -20,6 +22,43 @@ function insideWorkspace(path) {
   return relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath))
 }
 
+function redact(value) {
+  let text = String(value ?? '')
+  if (ROOT) text = text.split(ROOT).join('<workspace>')
+  text = text.replace(/[A-Za-z]:[\\/][^\s"']+/g, '<path>')
+  text = text.replace(/\/(?:home|Users|runner|opt|tmp|workspace)[^\s"']*/g, '<path>')
+  text = text.replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1<redacted>')
+  text = text.replace(/((?:token|secret|password|authorization|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1<redacted>')
+  return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
+}
+
+function boundedTail(value) {
+  const bytes = Buffer.from(redact(value))
+  if (bytes.length <= MAX_OUTPUT_TAIL_BYTES) return bytes.toString('utf8')
+  const marker = Buffer.from('[truncated]\n')
+  return Buffer.concat([marker, bytes.subarray(bytes.length - MAX_OUTPUT_TAIL_BYTES + marker.length)]).toString('utf8')
+}
+
+function failedTestTitle(line) {
+  const trimmed = line.trim()
+  if (/^not ok\b/i.test(trimmed)) {
+    return trimmed.replace(/^not ok\b\s*(?:\d+\s*)?(?:-\s*)?/i, '').replace(/\s+#\s.*$/, '').trim() || trimmed
+  }
+  return trimmed.replace(/^✖\s*/u, '').trim() || trimmed
+}
+
+function parseFailedTests(stdout) {
+  const failedTests = []
+  for (const line of String(stdout ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!/^not ok\b/i.test(trimmed) && !/^✖(?:\s|$)/u.test(trimmed)) continue
+    const title = redact(failedTestTitle(line))
+    if (title && !failedTests.includes(title)) failedTests.push(title)
+    if (failedTests.length >= MAX_FAILED_TESTS) break
+  }
+  return failedTests
+}
+
 function writeEvidence(version, result) {
   mkdirSync(EVIDENCE, { recursive: true })
   const identity = arg('--cell-id') ?? 'local'
@@ -31,14 +70,14 @@ function writeEvidence(version, result) {
 const version = arg('--version')
 if (!versions.includes(version)) {
   process.stderr.write(`BLOCKED: unsupported or unpublished runtime ${String(version)}\n`)
-  writeEvidence(version ?? 'unknown', { version, status: 'blocked', reason: 'unsupported or unpublished runtime', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0 })
+  writeEvidence(version ?? 'unknown', { version, status: 'blocked', reason: 'unsupported or unpublished runtime', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0, failed_tests: [], output_tail: '' })
   process.exitCode = 2
 } else {
   const requestedRuntime = arg('--runtime') ?? process.env.DSH_RUNTIME ?? join(ROOT, '.dsh-verify', 'runtimes', version, 'node_modules')
   let runtime
   try { runtime = realpathSync(requestedRuntime) } catch {
     process.stderr.write(`BLOCKED: runtime path does not resolve: ${requestedRuntime}\n`)
-    writeEvidence(version, { version, runtime_path: requestedRuntime, status: 'blocked', reason: 'runtime path does not resolve', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0 })
+    writeEvidence(version, { version, runtime_path: requestedRuntime, status: 'blocked', reason: 'runtime path does not resolve', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0, failed_tests: [], output_tail: '' })
     process.exitCode = 2
   }
   if (runtime === undefined) {
@@ -59,6 +98,8 @@ if (!versions.includes(version)) {
       pass: 0,
       fail: 0,
       skip: 0,
+      failed_tests: [],
+      output_tail: '',
       dump: { preset: 0, rootGoal: 0 },
       goalCalls: { create_goal: false, get_goal: false, update_goal: false, command: false, childRejected: false },
       stderrBytes: 0,
@@ -98,8 +139,10 @@ if (!versions.includes(version)) {
         const child = spawnSync(process.execPath, ['--test', '--test-isolation=none', 'test/sisyphus-goal-role.test.mjs', 'test/first-request-context.test.mjs', 'test/real-install-verify.test.mjs'], { cwd: ROOT, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
         const stdout = child.stdout ?? ''
         const stderr = child.stderr ?? (child.error ? String(child.error.message) : '')
-        result.output = stdout
-        result.stderr = stderr
+        result.output = redact(stdout)
+        result.output_tail = boundedTail(stdout)
+        result.failed_tests = parseFailedTests(stdout)
+        result.stderr = redact(stderr)
         result.stderrBytes = Buffer.byteLength(stderr)
         result.exitCodes.tests = child.status ?? 1
         result.signal = child.signal
