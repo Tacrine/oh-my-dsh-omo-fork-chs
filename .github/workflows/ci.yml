@@ -157,7 +157,6 @@ jobs:
               result.reason = `runtime bin missing: ${bin}`
             } else {
               result.runtime_path = fs.realpathSync(runtime)
-              fs.appendFileSync(process.env.GITHUB_ENV, `DSH_RUNTIME_PATH=${result.runtime_path}${require('node:os').EOL}`)
               result.status = 'preflight-pass'
               result.exitCodes.preflight = 0
             }
@@ -168,7 +167,9 @@ jobs:
           NODE
       - name: Verify isolated runtime
         shell: bash
-        run: node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID" --runtime "$DSH_RUNTIME_PATH"
+        run: |
+          DSH_RUNTIME_PATH="$(node -e "process.stdout.write(require('node:fs').realpathSync(process.env.DSH_RUNTIME_ROOT + '/node_modules'))")"
+          node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID" --runtime "$DSH_RUNTIME_PATH"
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
