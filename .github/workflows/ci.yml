@@ -120,7 +120,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install DSH runtime
         shell: bash
-        run: npm install --prefix "$DSH_RUNTIME_ROOT" --no-package-lock --legacy-peer-deps "@deepseek-ai/dsh@$DSH_EXPECTED_VERSION"
+        run: npm install --prefix "$DSH_RUNTIME_ROOT" --no-package-lock "@deepseek-ai/dsh@$DSH_EXPECTED_VERSION"
       - name: Preflight isolated runtime
         shell: bash
         run: |
