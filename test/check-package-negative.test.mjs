@@ -190,7 +190,7 @@ test('a files[] directory that no longer exists fails, naming that directory', (
   // Add a synthetic missing directory to a retained clone manifest; no cleanup
   // operation is needed to represent missing fixture state.
   const clone = join(CLONE_DIRECTORY, 'repo')
-  const gitExecutable = ['D:', 'Program Files', 'Git', 'cmd', 'git.exe'].join('\\')
+  const gitExecutable = process.env.GIT_EXECUTABLE ?? 'git'
   execFileSync(gitExecutable, ['clone', '--quiet', ROOT, clone], { stdio: 'ignore' })
   const cloneTool = join(clone, 'tools', 'check-package.mjs')
   writeFileSync(cloneTool, readFileSync(TOOL))
