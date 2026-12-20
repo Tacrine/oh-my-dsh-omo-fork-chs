@@ -118,6 +118,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - name: Set up pnpm
+        run: npm install --global pnpm@10.4.1
       - name: Install DSH runtime
         shell: bash
         run: npm install --prefix "$DSH_RUNTIME_ROOT" --no-package-lock "@deepseek-ai/dsh@$DSH_EXPECTED_VERSION"
