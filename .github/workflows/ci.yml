@@ -119,6 +119,7 @@ jobs:
         shell: bash
         run: node tools/verify-dsh-compat.mjs --version "${{ matrix.dsh }}" --cell-id "${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}" --runtime "${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}/node_modules"
       - name: Upload runtime evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ci-matrix-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.dsh }}
@@ -127,11 +128,13 @@ jobs:
   compat-summary:
     name: compatibility matrix summary
     needs: compat
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
       - name: Download runtime evidence
+        if: always()
         uses: actions/download-artifact@v4
         with:
           pattern: ci-matrix-*
