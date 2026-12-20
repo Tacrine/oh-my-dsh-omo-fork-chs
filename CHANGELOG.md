@@ -6,11 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-当前工作区目标包版本：**0.6.0**。
+当前工作区目标包版本：**0.6.1**。
 
 ### Added
 
-- **DSH 0.3.x compatibility contract and isolated matrix tooling.** All 25 DSH peer ranges preserve 0.2.x and accept `0.3.0-alpha.1`, `rc.1` through `rc.4`, plus the future `0.3.0` contract. Added `test/dsh-compat-manifest.test.mjs`, `tools/verify-dsh-compat.mjs`, and `tools/check-ci-matrix.mjs`.
+- **DSH 0.3.x-only compatibility contract.** All 25 DSH peer ranges now require `>=0.3.0-alpha.1 <0.4.0-0`; DSH 0.1/0.2 compatibility is no longer declared. Installation examples pin the package to `0.6.1` so stale `0.5.1` specs cannot be selected accidentally.
 
 - **八个子代理 preset 各挂一条点对点通信插件。** `omo-explore` / `omo-librarian` / `omo-oracle` / `omo-momus` / `omo-metis` / `omo-sisyphus-junior` / `omo-hephaestus` / `omo-multimodal-looker` 各新增一条 `@deepseek-ai/dsh-tool-subagent-control` 行，配置 `interrupt: false`：注册 `send_message`、`list_agents`、`wait_agent`，省掉 `interrupt_agent` schema（中断仍只允许祖先执行，而这八个 preset 没有 spawn 行、本就没有后代）。`omo-fork-chs` 与 `omo-sisyphus` 的既有挂载一字未动。
 - **新增配置语义测试 `test/subagent-control-mount.test.mjs`**（5 个 `test()` 块，已入索引）：断言 `- id: tool-subagent-control` 全文恰 10 处、八个 block 各一处且四行前导空格恰为 10/12/12/14、缩进等于同 block 的 `- id: tool-web`（`omo-multimodal-looker` 为 `- id: tool-fs`）、`omo-fork-chs` 与 `omo-sisyphus` 的非注释行无 `interrupt:` 键、八个 block 的非注释行整值不含 spawn/workflow/ralph/ask-user/planning 行与 `agent-team`。

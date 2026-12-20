@@ -4,7 +4,7 @@
 [![license: SUL-1.0 (content) + MIT (packaging)](https://img.shields.io/badge/license-SUL--1.0_(content)_%2B_MIT_(packaging)-orange)](#许可)
 [![node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-blue)](#peer-模型)
 
-`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。当前工作区包版本：**0.6.0**。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
+`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。当前工作区包版本：**0.6.1**。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
 patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、26 条 peer 依赖。
 
 双身份：**Atlas** 是常驻指挥者，不亲自实现、验证或审查，只读计划、notepad 与证据并把工作单元委派给具名子代理；**Prometheus** 是规划 doctrine，会话进入 plan 模式（`/plan`）时身份在整个规划会话期间切换过去。
@@ -28,17 +28,17 @@ patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 �
 
 ## 安装
 
-**前置条件：DSH ≥ 0.2.2，Node `^22.19.0 || >=24.0.0`。** 支持 `0.2.x` 与 `0.3.0-alpha.1`、`0.3.0-rc.1` 至 `0.3.0-rc.4`；`0.3.0` 正式版纳入 contract，发布后进入 runtime 矩阵。更旧的 DSH 会接受 `agentPreset` 却从不读取，子代理没有 persona 也没有工具限制（详见「已知问题」）。
+**前置条件：DSH `>=0.3.0-alpha.1 <0.4.0-0`，Node `^22.19.0 || >=24.0.0`。** 本包只声明并验证 DSH 0.3.x；低于 0.3.0 的 DSH 不在支持范围内。
 
 **第 1 步：把包安装进 profile。** 两步都必需，不假设 `dsh` 在 `PATH` 上；该命令在 `$DSH_HOME\profiles\<profile>\` 内跑 pnpm，写入一条 `dependencies` 记录，**不改动 `dsh.profile.bundles`**。
 
 ```powershell
-node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs
+node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.6.1
 ```
 
 某 checkout 的 runtime 是 `<dsh runtime>` 时，`<dsh bin>` 即：
 ```powershell
-node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs
+node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.6.1
 ```
 
 **第 2 步：把包加入 `dsh.profile.bundles` 并重启。** 编辑 `$DSH_HOME\profiles\<profile>\package.json`：
@@ -87,8 +87,7 @@ node "<dsh bin>" --profile <profile> --dump-config
 
 ## Peer 模型
 
-patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。范围保留旧的 0.1/0.2 OR 子句，并追加 `>=0.3.0-alpha.1 <0.4.0-0`（`@deepseek-ai/cordis` 为 `^4.0.1`）。
-新增的 `@deepseek-ai/dsh-scope` 要求 `>=0.2.2-rc.5 <0.3.0-0`。本包共声明 26 条，**没有**运行期依赖，也**没有**开发依赖。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
+patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。所有 DSH peer 统一要求 `>=0.3.0-alpha.1 <0.4.0-0`（`@deepseek-ai/cordis` 为 `^4.0.1`）。本包共声明 26 条，**没有**运行期依赖，也**没有**开发依赖。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
 
 ## 验证
 
@@ -174,7 +173,7 @@ MIT 范围上有一条界定：`tools/` 与 `test/` 是我们自己的作品、�
 ## 已知问题
 
 - **`0.1.0` 至 `0.2.2` 带同一个提示变量 bug**：这些版本的 `cordis.patch.yml` 在 persona 的 `suffix:` 写了 `{{cwd}}`，而运行时只注册 `provider` 与 `model`，组装提示词即失败 `unknown prompt variable "{{cwd}}"`；装包与 dump 都成功（dump 不做插值），故障只在开新会话时出现。`0.2.3` 修好了：suffix 改回纯文本并加静态守卫。旧版本仍可安装、尚未 deprecate（发布端本机凭据没有写权）；自救是升到 `0.2.3`，或 `dsh plugin --profile <name> remove @tacrine_f/oh-my-dsh-omo-fork-chs` 后把包名从 `dsh.profile.bundles` 删掉再重启并新开会话。`0.0.0-stage` 无对应 tag、无法以 tag 树判定，不建议安装。`0.1.0` 是本仓库首次发布，npm 上无前身。
-- **必须 DSH ≥ 0.2.2**：更旧版本接受 `agentPreset` 却从不读取（schema 合并未知键而非拒绝），子代理既没有 persona 也没有工具限制，静默继承父代理全部工具集——explore、oracle 这类只读子代理会获得写文件与派生子代理的能力。这是提权，不是挂载失败；peer 范围仍放行更旧的 0.2.x，所以是功能性要求而非 semver 约束。已于 `0.2.2-alpha.2` 验证。
+- **仅支持 DSH 0.3.x**：更低版本不在 manifest 兼容范围内，也不再验证其旧的 `agentPreset` 行为。
 - **0.3.x 使用官方 Include 与异步 goal 生命周期。** `0.3.0-alpha.1`、`rc.1` 至 `rc.4` 已纳入兼容范围；`0.3.0` 正式版先由 manifest contract 覆盖，发布后才记入 runtime 验证。旧的 0.1/0.2 patch 仍保留各自历史行为与限制。
 - **`baseline/` 证明可复现，不证明正确**：它是移植前 patch 的冻结快照，提交它是为了让往返校验到处能跑。源 patch 本身有错时，推导会忠实复现那份错误，而这里所有检查依然通过。
 - **内容正确性的既有证据不随包发布**：`omo-fork-chs-*` 证据集里 `verify-omo-fork-chs-bundle` 报告 `FAITHFUL`、`verify-omo-fork-chs-deport` 报告 `CLEAN`；这些校验器依赖只存在于移植准备机器上的目录，刻意不随包发布。
