@@ -100,6 +100,10 @@ jobs:
   compat:
     name: ${{ matrix.dsh }} on node ${{ matrix.node }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    env:
+      DSH_RUNTIME_ROOT: ${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}
+      DSH_EXPECTED_VERSION: ${{ matrix.dsh }}
+      DSH_CELL_ID: ${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}
     strategy:
       fail-fast: false
       matrix:
@@ -114,10 +118,55 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Install DSH runtime
-        run: npm install --prefix .dsh-verify/runtimes/${{ matrix.dsh }} --no-package-lock --legacy-peer-deps @deepseek-ai/dsh@${{ matrix.dsh }}
+        shell: bash
+        run: npm install --prefix "$DSH_RUNTIME_ROOT" --no-package-lock --legacy-peer-deps "@deepseek-ai/dsh@$DSH_EXPECTED_VERSION"
+      - name: Preflight isolated runtime
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+
+          const root = process.env.DSH_RUNTIME_ROOT
+          const expected = process.env.DSH_EXPECTED_VERSION
+          const cellId = process.env.DSH_CELL_ID
+          const runtime = path.join(root, 'node_modules')
+          const manifest = path.join(runtime, '@deepseek-ai', 'dsh', 'package.json')
+          const bin = path.join(runtime, '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+          const evidence = path.join('.dsh', 'evidence', 'rc03-adaptation', `5-runtime-${expected}-${cellId}.json`)
+          const result = {
+            version: expected,
+            cell_id: cellId,
+            runtime_root: root,
+            runtime_path: runtime,
+            status: 'blocked',
+            exitCodes: { preflight: 1 },
+            pass: 0,
+            fail: 0,
+            skip: 0,
+            preflight: { manifest, bin, manifest_exists: fs.existsSync(manifest), bin_exists: fs.existsSync(bin) },
+          }
+          fs.mkdirSync(path.dirname(evidence), { recursive: true })
+          if (!result.preflight.manifest_exists) {
+            result.reason = `runtime manifest missing: ${manifest}`
+          } else {
+            result.installed_version = JSON.parse(fs.readFileSync(manifest, 'utf8')).version
+            if (result.installed_version !== expected) {
+              result.reason = `runtime version mismatch: expected ${expected}, got ${result.installed_version}`
+            } else if (!result.preflight.bin_exists) {
+              result.reason = `runtime bin missing: ${bin}`
+            } else {
+              result.status = 'preflight-pass'
+              result.exitCodes.preflight = 0
+            }
+          }
+          fs.writeFileSync(evidence, `${JSON.stringify(result, null, 2)}\n`)
+          process.stdout.write(`${JSON.stringify(result)}\n`)
+          if (result.exitCodes.preflight !== 0) process.exitCode = 1
+          NODE
       - name: Verify isolated runtime
         shell: bash
-        run: node tools/verify-dsh-compat.mjs --version "${{ matrix.dsh }}" --cell-id "${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}" --runtime "${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}/node_modules"
+        run: node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID" --runtime "$DSH_RUNTIME_ROOT/node_modules"
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -143,8 +192,9 @@ jobs:
       - name: Assert all 20 cells passed
         shell: bash
         run: |
-          node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); if(files.length!==20) throw new Error('expected 20 artifacts, got '+files.length); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f), 'utf8'))); if(rows.length!==new Set(rows.map(r=>r.cell_id||r.identity||r.runtime_path)).size) throw new Error('matrix rows are not unique'); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) throw new Error('matrix has non-pass row'); fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify({expected:20,cells:rows},null,2));"
+           node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f), 'utf8'))); const errors=[]; if(files.length!==20) errors.push('expected 20 artifacts, got '+files.length); if(rows.length!==new Set(rows.map(r=>r.cell_id||r.identity||r.runtime_path)).size) errors.push('matrix rows are not unique'); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) errors.push('matrix has non-pass row'); const summary={expected:20,cells:rows,status:errors.length?'fail':'pass',errors}; fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify(summary,null,2)); if(errors.length) throw new Error(errors.join('; '));"
       - name: Upload aggregate matrix
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ci-matrix
