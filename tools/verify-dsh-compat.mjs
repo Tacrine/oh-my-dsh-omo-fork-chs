@@ -34,7 +34,7 @@ if (!versions.includes(version)) {
   writeEvidence(version ?? 'unknown', { version, status: 'blocked', reason: 'unsupported or unpublished runtime', exitCodes: { runner: 2 }, pass: 0, fail: 0, skip: 0 })
   process.exitCode = 2
 } else {
-  const requestedRuntime = arg('--runtime') ?? join(ROOT, '.dsh-verify', 'runtimes', version, 'node_modules')
+  const requestedRuntime = arg('--runtime') ?? process.env.DSH_RUNTIME ?? join(ROOT, '.dsh-verify', 'runtimes', version, 'node_modules')
   let runtime
   try { runtime = realpathSync(requestedRuntime) } catch {
     process.stderr.write(`BLOCKED: runtime path does not resolve: ${requestedRuntime}\n`)

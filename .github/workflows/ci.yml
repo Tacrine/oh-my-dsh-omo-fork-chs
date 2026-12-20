@@ -102,6 +102,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       DSH_RUNTIME_ROOT: ${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}
+      DSH_RUNTIME: ${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}/node_modules
       DSH_EXPECTED_VERSION: ${{ matrix.dsh }}
       DSH_CELL_ID: ${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}
     strategy:
@@ -167,9 +168,7 @@ jobs:
           NODE
       - name: Verify isolated runtime
         shell: bash
-        run: |
-          DSH_RUNTIME_PATH="$(node -e "process.stdout.write(require('node:fs').realpathSync(process.env.DSH_RUNTIME_ROOT + '/node_modules'))")"
-          node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID" --runtime "$DSH_RUNTIME_PATH"
+        run: node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID"
       - name: Upload runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
