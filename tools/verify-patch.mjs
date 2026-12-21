@@ -244,7 +244,12 @@ async function main() {
     const normalizedExpected = normalizeJsExpr(expectedDoc, expectedCounter)
     const normalizedPatch = normalizeJsExpr(patchDoc, patchCounter)
 
-    const declaration = normalizedPatch?.find((entry) => entry.insert !== undefined)?.insert?.[0]
+    // Find the preset declaration rather than assuming it is the first row in the
+    // document. The PTC controller now shares the top-level `insert:` list with it,
+    // so the first entry is a row, not the declaration this comparison describes.
+    const declaration = normalizedPatch
+      ?.flatMap((entry) => entry.insert ?? [])
+      .find((row) => row.name === '@deepseek-ai/dsh-agent-preset')
     if (declaration === undefined) {
       differences.push('yaml: no declaration row found in the published patch')
     } else {
@@ -259,7 +264,10 @@ async function main() {
       if (declaration.config?.order !== EXPECTED_DECLARATION.order) {
         differences.push(`yaml: config.order is ${declaration.config?.order}, expected ${EXPECTED_DECLARATION.order}`)
       }
-      const expectedPlugins = normalizedExpected?.find((entry) => entry.insert !== undefined)?.insert?.[0]?.config?.plugins
+      const expectedPlugins = normalizedExpected
+        ?.flatMap((entry) => entry.insert ?? [])
+        .find((row) => row.name === '@deepseek-ai/dsh-agent-preset')
+        ?.config?.plugins
       if (Array.isArray(expectedPlugins) && Array.isArray(declaration.config?.plugins)) {
         if (expectedPlugins.length !== declaration.config.plugins.length) {
           differences.push(`yaml: config.plugins.length is ${declaration.config.plugins.length}, source has ${expectedPlugins.length}`)
