@@ -171,6 +171,9 @@ jobs:
       - name: Verify isolated runtime
         shell: bash
         run: node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID"
+      - name: Verify PTC mode
+        shell: bash
+        run: node tools/verify-ptc-mode.mjs --runtime-root "$DSH_RUNTIME_ROOT" --cell-id "$DSH_CELL_ID"
       - name: Diagnose isolated runtime
         if: always()
         shell: bash
