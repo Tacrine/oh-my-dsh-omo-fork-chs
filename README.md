@@ -19,6 +19,7 @@ patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 �
 | `caveman-autoload.mjs` | 保留组合入口 `./caveman`；本包通过 `./caveman-catalog` 注册技能，通过 `./caveman-activation` 在预设内注册提示段。 |
 | `lib/sisyphus-root-goal.mjs` | 仅在经身份和绑定检查的深工根 agent 上注册原生 goal 命令与工具，不在根、子共享的预设层授权。 |
 | `tool-gate.mjs` | 工作区级 MCP 工具门禁，并注册 2 个随包 skill：`mcp-lazy-load`（MCP 懒加载说明）与 `silent-execution`（沉默执行，仅按名手动加载）。技能名取自各 `SKILL.md` 的 front-matter。以 `./tool-gate` 导出。 |
+| `ptc-mode.mjs`、`ptc-mode-gate.mjs` | PTC 模式开关：顶层 `ptc-mode-controller` row 发布模式服务，每个 preset 的 `ptc-mode-gate` 常驻组合 native/PTC 根路由。以 `./ptc-mode` 与 `./ptc-mode-gate` 导出。 |
 | `personas/` | 11 个 persona 文件（已译简体中文）：主 preset 与 `omo-sisyphus` 由本包 `./persona` 插件读（前者 `atlas.md`/`prometheus.md`，后者 `sisyphus.md`/`prometheus.md`），其余 8 个由子 preset 的 `dsh-persona` 条目读。 |
 | `skills/` | 3 个 skill：`caveman-ultra/` 由目录入口注册；包的激活提示由当前预设单独挂载，`mcp-lazy-load/` 与 `silent-execution/` 由 `tool-gate.mjs` 注册、只进 catalog 按名加载。 |
 | `baseline/` | 移植前 patch 的冻结快照，附一份说明它能证明什么、不能证明什么的 sidecar。 |
@@ -33,12 +34,12 @@ patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 �
 **第 1 步：把包安装进 profile。** 两步都必需，不假设 `dsh` 在 `PATH` 上；该命令在 `$DSH_HOME\profiles\<profile>\` 内跑 pnpm，写入一条 `dependencies` 记录，**不改动 `dsh.profile.bundles`**。
 
 ```powershell
-node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.6.1
+node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.0
 ```
 
 某 checkout 的 runtime 是 `<dsh runtime>` 时，`<dsh bin>` 即：
 ```powershell
-node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.6.1
+node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.0
 ```
 
 **第 2 步：把包加入 `dsh.profile.bundles` 并重启。** 编辑 `$DSH_HOME\profiles\<profile>\package.json`：
@@ -87,7 +88,7 @@ node "<dsh bin>" --profile <profile> --dump-config
 
 ## Peer 模型
 
-patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。所有 DSH peer 统一要求 `>=0.3.0-alpha.1 <0.4.0-0`（`@deepseek-ai/cordis` 为 `^4.0.1`）。本包共声明 26 条，**没有**运行期依赖，也**没有**开发依赖。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
+patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。所有 DSH peer 统一要求 `>=0.3.0-alpha.1 <0.4.0-0`（`@deepseek-ai/cordis` 为 `^4.0.1`）。本包共声明 27 条，**没有**运行期依赖，也**没有**开发依赖。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
 
 ## 验证
 
@@ -107,8 +108,8 @@ npm run port -- --src <dir holding cordis.patch.yml>
 | 命令 | 各自证明什么 |
 | --- | --- |
 | `npm run test` | `node:test` 套件：测试覆盖改写往返、baseline 推导、参数解析、机器路径模式、零字节守卫、包检查失败路径、提示变量守卫、caveman loader 与 MCP 门禁。 |
-| `npm run check` | 结构与许可断言（manifest、`exports`（包括本包的目录、激活及根 goal 入口）、persona 锚点与字节数、`files[]` 覆盖、三份许可文档、机器路径扫描、三个模块的 SHA256、锚点可解析性、patch 形状）加往返校验：`verdict: "IDENTICAL"` 与 26 处改写点。 |
-| `npm run check:full` | 真实 runtime 下的结构化比对，报 `yamlCompare: "ok"` 与 `sites.length` 26；无 runtime 时报 `skipped` 仍以 0 退出，只看退出码不算证据。 |
+| `npm run check` | 结构与许可断言（manifest、`exports`（包括本包的目录、激活、根 goal 与 PTC 模式入口）、persona 锚点与字节数、`files[]` 覆盖、三份许可文档、机器路径扫描、模块的 SHA256、锚点可解析性、patch 形状）加往返校验：`verdict: "IDENTICAL"` 与 37 处改写点。 |
+| `npm run check:full` | 真实 runtime 下的结构化比对，报 `yamlCompare: "ok"` 与 `sites.length` 37；无 runtime 时报 `skipped` 仍以 0 退出，只看退出码不算证据。 |
 | `npm run baseline` | 施加逆变换并重新推导 baseline；`-- --check` 比对提交的 baseline，漂移即非零退出。 |
 | `npm run port -- --src <目录>` | 对 `<目录>` 的 patch 施加改写写出结果；`--src` 无默认值，`--src baseline` 逐字节复现已提交的 patch。 |
 
@@ -123,6 +124,15 @@ npm run port -- --src <dir holding cordis.patch.yml>
 **三条工具**：`list_mcp_servers`（列出 `server` / `connected` / `toolCount` / `enabled`）、`enable_mcp`、`disable_mcp`。后两者写透磁盘，`allow` 授权被后续会话继承；但 **`enabled` 是每会话内存态，新会话仍需再调 `enable_mcp`**。调工具或手改配置即时生效，无需重启 Host。
 
 挂载范围是四个预设：主预设 `omo-fork-chs` 与 `omo-sisyphus-junior`、`omo-hephaestus`、`omo-sisyphus`；其它预设没有这三条工具。随包 skill `skills/mcp-lazy-load/` 由 `tool-gate.mjs` 注册，`0.4.1` 起带 `source: 'bundled'`（缺它时 skill 进得了 catalog 却永远加载不了）。细节见 `skills/mcp-lazy-load/SKILL.md` 与 `test/tool-gate.test.mjs`。
+
+### PTC 模式开关
+
+安装后，Plugins → 本 bundle 详情 → Rows → `ptc-mode-controller` 会显示 **Host 原生的启用/停用开关**，全新安装默认开启。
+
+- **开启**：本包 10 个 preset 的模型顶层直接工具是 `run_code`；其余工具作为 PTC SDK binding 通过 `run_code` 调用。`workflow-ptc`、`tool-workflow`、`tool-ralph` 等现有工具按嵌套 binding 调用。
+- **关闭**：回到此前的原生直接工具目录，不残留 `run_code` 根选择，也不出现 `ToolRegistryUnavailableError`。
+- **持久化**：开关由 Host 写入 profile 的 `cordis.patch.yml`，不另存状态文件，不改变 `ptc-runtime.executionMode`，也不改变 Host 全局默认 Agent Preset。
+- **与 `dsh-flash-presets`/`fl_bash` 共存**：本包不安装、不依赖、不修改 `dsh-flash-presets`；用户自行安装后，`fl_bash` 只作为 PTC SDK 的外部工具绑定参与 `run_code`。
 
 ### caveman 目录与预设激活
 

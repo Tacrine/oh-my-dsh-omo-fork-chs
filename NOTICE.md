@@ -133,6 +133,8 @@ baseline/README.md
 package.json
 caveman-autoload.mjs
 tool-gate.mjs
+ptc-mode.mjs
+ptc-mode-gate.mjs
 lib/caveman/catalog.mjs
 lib/caveman/activation.mjs
 lib/sisyphus-root-goal.mjs
