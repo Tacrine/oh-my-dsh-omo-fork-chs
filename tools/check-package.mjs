@@ -73,7 +73,7 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.6.1',
+  version: '0.7.0',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
@@ -298,7 +298,7 @@ const LOCAL_CLASSES = [
   {
     id: 'baseline',
     description: 'the frozen pre-port baseline, which is the pre-port text and therefore carries every occurrence',
-    expect: 26,
+    expect: 37,
     matches: (path) => path === 'baseline/cordis.patch.yml',
   },
   {
@@ -395,7 +395,7 @@ const countOf = (text, needle) => text.split(needle).length - 1
 /** The tracked path list, or an explicit failure when git cannot provide it. */
 function trackedPaths() {
   try {
-    return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 })
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '')
@@ -489,7 +489,7 @@ function trackedAndPresentPathsUnder(directory, root) {
  */
 function untrackedPathsUnder(directory) {
   try {
-    return execFileSync('git', ['ls-files', '--others', '--', directory], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    return execFileSync('git', ['ls-files', '--others', '--', directory], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 })
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '')
@@ -886,7 +886,7 @@ function main() {
   // cover a real file inside them.
   const EXPECTED_SCOPE = {
     sul: ['personas/', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'baseline/cordis.patch.yml'],
-    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
+    mit: ['tools/', 'test/', '.github/', 'baseline/README.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'ptc-mode.mjs', 'ptc-mode-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/', '.gitignore', '.gitattributes', 'README.md', 'CHANGELOG.md', 'NOTICE.md'],
   }
   // The two anchor lists below carry a property the entry-set comparison above does
   // not: each path here is checked against both blocks, so a path that is covered by
@@ -896,7 +896,7 @@ function main() {
   // its own module and skill, thirteen now — and a directory entry is anchored by a real
   // path inside it, so the prefix is proven to cover something rather than to exist.
   const SUL_ANCHORS = ['baseline/cordis.patch.yml', 'cordis.patch.yml', 'plan-aware-persona.mjs', 'index.js', 'personas/atlas.md']
-  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
+  const MIT_ANCHORS = ['README.md', 'CHANGELOG.md', 'package.json', 'caveman-autoload.mjs', 'tool-gate.mjs', 'ptc-mode.mjs', 'ptc-mode-gate.mjs', 'lib/caveman/catalog.mjs', 'lib/caveman/activation.mjs', 'lib/sisyphus-root-goal.mjs', 'skills/caveman-ultra/SKILL.md', 'tools/check-package.mjs', 'test/parse-args.test.mjs', '.github/workflows/ci.yml', '.gitignore', '.gitattributes', 'baseline/README.md', 'NOTICE.md']
   const blockFor = (id) => scopeBlocks.find((block) => block.id === id)
   const blockCovers = (block, path) => block.entries.some((entry) => entryMatches(entry, path))
   for (const [id, expected] of Object.entries(EXPECTED_SCOPE)) {
@@ -986,9 +986,9 @@ function main() {
 
   // A16: the patch's shape, counted as substrings because the rows are indented.
   const patchLines = patchText.split('\n').length - (patchText.endsWith('\n') ? 1 : 0)
-  if (patchLines !== 1206) fail('A16', PATCH, `has ${patchLines} lines, expected 1206`)
+  if (patchLines !== 1241) fail('A16', PATCH, `has ${patchLines} lines, expected 1241`)
   const idRows = countOf(patchText, '- id:')
-  if (idRows !== 216) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 216 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
+  if (idRows !== 227) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 227 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
   record('A16', PATCH, `${patchLines} line(s), ${idRows} "- id:" occurrence(s)`)
 
   // A17: the three modules the package copies out of this repository, pinned by

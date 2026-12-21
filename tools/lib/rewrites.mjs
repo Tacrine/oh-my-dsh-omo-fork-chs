@@ -260,13 +260,13 @@ export function baselineProblems(text, counts) {
   const occurrences = (needle) => text.split(needle).length - 1
   if (counts.name !== 2) problems.push(`expected exactly two self-reference rows to invert, inverted ${counts.name}`)
   if (counts.persona !== 8) problems.push(`expected exactly 8 persona anchors to invert, inverted ${counts.persona}`)
-  if (counts.comment !== 16) problems.push(`expected exactly sixteen pre-port package-name occurrences outside the self-reference and the persona anchors (the header, one catalog, nine activations, four tool gates and one root-goal adapter), inverted ${counts.comment}`)
+  if (counts.comment !== 27) problems.push(`expected exactly twenty-seven pre-port package-name occurrences outside the self-reference and the persona anchors (the header, one catalog, nine activations, four tool gates, one root-goal adapter and eleven PTC mode rows), inverted ${counts.comment}`)
   const selfReference = `name: '${LOCAL_PACKAGE}/persona'`
   if (occurrences(selfReference) !== 2) problems.push(`expected exactly two "${selfReference}" rows, found ${occurrences(selfReference)}`)
   if (occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`) !== 8) {
     problems.push(`expected 8 pre-port persona anchors, found ${occurrences(`'./node_modules/${LOCAL_PACKAGE}/personas/`)}`)
   }
-  if (occurrences(LOCAL_PACKAGE) !== 26) problems.push(`expected 26 "${LOCAL_PACKAGE}" occurrences in total, found ${occurrences(LOCAL_PACKAGE)}`)
+  if (occurrences(LOCAL_PACKAGE) !== 37) problems.push(`expected 37 "${LOCAL_PACKAGE}" occurrences in total, found ${occurrences(LOCAL_PACKAGE)}`)
   return problems
 }
 
@@ -288,7 +288,7 @@ export function productProblems(text, packageName, counts) {
   if (occurrences("personas', '") !== 8) problems.push(`expected 8 rewritten persona anchors, found ${occurrences("personas', '")}`)
   if (counts.name !== 2) problems.push(`expected exactly two self-reference rows to rewrite, rewrote ${counts.name}`)
   if (counts.persona !== 8) problems.push(`expected exactly 8 persona anchors to rewrite, rewrote ${counts.persona}`)
-  if (counts.comment !== 16) problems.push(`expected exactly sixteen pre-port package-name occurrences outside the self-reference and the persona anchors (the header, one catalog, nine activations, four tool gates and one root-goal adapter), rewrote ${counts.comment}`)
+  if (counts.comment !== 27) problems.push(`expected exactly twenty-seven pre-port package-name occurrences outside the self-reference and the persona anchors (the header, one catalog, nine activations, four tool gates, one root-goal adapter and eleven PTC mode rows), rewrote ${counts.comment}`)
   return problems
 }
 

@@ -46,7 +46,7 @@ function satisfies(version, range) {
 
 test('all DSH peer ranges accept 0.3.x and reject lower DSH versions', () => {
   const peers = Object.entries(manifest.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
-  assert.equal(peers.length, 25)
+  assert.equal(peers.length, 27)
   for (const [name, range] of peers) {
     for (const version of dshVersions) assert.equal(satisfies(version, range), true, `${name} rejects ${version}`)
     assert.equal(satisfies('0.4.0-0', range), false, `${name} accepts 0.4.0-0`)
@@ -55,7 +55,7 @@ test('all DSH peer ranges accept 0.3.x and reject lower DSH versions', () => {
 })
 
 test('engines declare DSH and preserve Node range', () => {
-  assert.equal(manifest.version, '0.6.1')
+  assert.equal(manifest.version, '0.7.0')
   assert.equal(manifest.engines.node, '^22.19.0 || >=24.0.0')
   assert.equal(satisfies('0.2.2-rc.5', manifest.engines.dsh), false)
   for (const version of dshVersions) assert.equal(satisfies(version, manifest.engines.dsh), true, `engines.dsh rejects ${version}`)

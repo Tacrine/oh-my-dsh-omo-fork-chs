@@ -5,6 +5,11 @@
 # to @local/dsh-preset-omo-fork-chs; the preset id became omo-fork-chs; the display name
 # became 'Oh My DSH Chs - OMO Fork'; order became 11; the description was rewritten in
 # Chinese; the machine-specific multimodal agentOptions route was removed.
+
+- insert:
+    - id: ptc-mode-controller
+      name: '@local/dsh-preset-omo-fork-chs/ptc-mode'
+
 - insert:
     - id: preset-omo-fork-chs
       name: '@deepseek-ai/dsh-agent-preset'
@@ -54,6 +59,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
 
           # ── shell ───────────────────────────────────────────────────────────────────
 
@@ -414,6 +422,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -483,6 +494,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -552,6 +566,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -621,6 +638,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -690,6 +710,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -759,6 +782,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -836,6 +862,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -919,6 +948,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           # Plan mode: plan state is per-agent by nature, so an entry-local realm is the
           # correct lifetime. The `section` text is byte-identical to the main preset's.
           - id: planning
@@ -1172,6 +1204,9 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          # PTC mode gate: resident router switches between native/PTC backends.
+          - id: ptc-mode-gate
+            name: '@local/dsh-preset-omo-fork-chs/ptc-mode-gate'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:

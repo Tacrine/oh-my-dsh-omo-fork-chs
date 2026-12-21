@@ -27,7 +27,7 @@ const PACKAGE = '@tacrine_f/oh-my-dsh-omo-fork-chs'
  * `sisyphus.md` is absent by design: `omo-sisyphus` reads its persona through this
  * package's own `./persona` plugin, so that preset is a second self-reference row
  * instead of a ninth anchor. The two counts move together, which is why the total
- * pre-port occurrence count is 26: 2 + 8 + 16.
+ * pre-port occurrence count is 37: 2 + 8 + 27.
  */
 const PERSONA_FILES = [
   'explore.md',
@@ -63,6 +63,10 @@ function minimalPatch() {
     `          - id: tool-gate`,
     `            name: '${LOCAL_PACKAGE}/tool-gate'`,
     `- insert:`,
+    `    - id: ptc-mode-controller`,
+    `      name: '${LOCAL_PACKAGE}/ptc-mode'`,
+    ...Array.from({ length: 10 }, (_, index) => `          - id: ptc-mode-gate-${index}\n            name: '${LOCAL_PACKAGE}/ptc-mode-gate'`),
+    `- insert:`,
     `    - id: preset-omo-sisyphus-junior`,
     `      config:`,
     `        plugins:`,
@@ -86,10 +90,10 @@ function minimalPatch() {
   ].join('\n')
 }
 
-test('the inverse rewrite groups count exactly 2 / 8 / 16', () => {
+test('the inverse rewrite groups count exactly 2 / 8 / 27', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
-  assert.deepEqual(inverse.counts, { name: 2, persona: 8, comment: 16 })
+  assert.deepEqual(inverse.counts, { name: 2, persona: 8, comment: 27 })
 })
 
 test('forward then inverse returns the original text exactly', () => {
@@ -113,10 +117,10 @@ test('the derived baseline satisfies the baseline invariants', () => {
   assert.deepEqual(baselineProblems(inverse.text, inverse.counts), [])
 })
 
-test('the derived baseline carries twenty-six pre-port occurrences', () => {
+test('the derived baseline carries thirty-seven pre-port occurrences', () => {
   const ported = applyRewrites(minimalPatch(), PACKAGE)
   const inverse = applyInverseRewrites(ported.text, PACKAGE)
-  assert.equal(inverse.text.split(LOCAL_PACKAGE).length - 1, 26)
+  assert.equal(inverse.text.split(LOCAL_PACKAGE).length - 1, 37)
   assert.equal(inverse.text.split(`'./node_modules/${LOCAL_PACKAGE}/personas/`).length - 1, 8)
   assert.equal(inverse.text.split(`name: '${LOCAL_PACKAGE}/persona'`).length - 1, 2)
 })

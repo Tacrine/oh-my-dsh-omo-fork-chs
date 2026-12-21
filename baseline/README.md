@@ -12,19 +12,19 @@ that this fork vendors from. It was captured by reversing the three port rewrite
 and applies the inverse of the rules in `tools/lib/rewrites.mjs`.
 
 - Source: the repository's own `cordis.patch.yml` (the published agentPreset form)
-- Source byte count: 54779
-- Source line count: 1206
-- Source SHA256: `6CC5E108CF88E24E6813EF9DF84A986055A4B90B423F363B4508C3D30C1CCA5F`
+- Source byte count: 56668
+- Source line count: 1241
+- Source SHA256: `1D774A0882482421913EAAA8483D5DBC91FAEA9CDD910EC60B2F28EFFFE34472`
 
-The baseline file in this directory is the **pre-port** form: 53925 bytes, 1206 lines,
-SHA256 `DFDDBA15CD61FD6D49580BD9FB4CA0B1AB2CD712BB788A9C8AF2060E7DEE08EA`. It differs from the
+The baseline file in this directory is the **pre-port** form: 55781 bytes, 1241 lines,
+SHA256 `9F2B8371F5D8BAF4F10408290747687987D6BA50339569F57F0ACA04BEDD1208`. It differs from the
 source because the three port rewrites transform the package reference and persona-file paths.
 Re-applying those rewrites (`node tools/port-patch.mjs --src baseline`) reproduces the published
 patch byte for byte, which is what the verification chain proves.
 
-There are 26 rewritten sites: two persona self-references, eight persona file anchors,
-and sixteen other package-name occurrences (the header, four MCP tool gates, one
-Caveman catalog, nine scoped activations and one root-goal adapter). The
+There are 37 rewritten sites: two persona self-references, eight persona file anchors,
+and twenty-seven other package-name occurrences (the header, four MCP tool gates, one
+Caveman catalog, nine scoped activations, one root-goal adapter and eleven PTC mode rows). The
 repository patch includes fork-specific changes; this derived file is not a new
 capture from the original upstream deployment.
 
