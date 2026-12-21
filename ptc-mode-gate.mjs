@@ -15,15 +15,8 @@ export const name = 'ptc-mode-gate'
 /** The root router needs tools and the PTC prompt sections live in the prompt service. */
 export const inject = ['tools', 'systemPrompt']
 
-/** The official program entry name; imported lazily from the host's runtime only at boot. */
+/** The official program entry name. */
 const RUN_CODE_NAME = 'run_code'
-
-/**
- * Exact official instruction for a PTC-only tool step. Copying this text is
- * deliberate: it must match `PtcToolRegistry.mountRoot()` without introducing a
- * second source of tool semantics.
- */
-const PTC_ONLY_INSTRUCTION = `\`${RUN_CODE_NAME}\` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.`
 
 /** Remove each disposer, newest first. Disposers are expected not to throw. */
 function disposeAll(disposers) {
@@ -135,13 +128,8 @@ export function createPtcModeGate({ loadModules = loadRegistryModules } = {}) {
     // this scope; only its active backend switches synchronously.
     ctx.tools.setRoot(router)
 
-    ctx.effect(() => ctx.systemPrompt.section({
-      name: 'tools:ptc-only',
-      order: ctx.systemPrompt.getSectionOrder('PTC_ONLY'),
-      interpolate: false,
-      text: ({ toolStep }) => router.usePtc && ptcRegistry?.declaredBy(toolStep) ? PTC_ONLY_INSTRUCTION : '',
-    }))
-
+    // Only the public SDK renderer is used. The host keeps its PTC-only wording
+    // private, so this gate neither copies that text nor registers its name.
     ctx.effect(() => ctx.systemPrompt.section({
       name: 'tools:sdk',
       order: ctx.systemPrompt.getSectionOrder('TOOLS_SDK'),
@@ -154,8 +142,10 @@ export function createPtcModeGate({ loadModules = loadRegistryModules } = {}) {
 
     if (typeof ctx.inject === 'function') {
       ctx.inject(['omoPtcMode'], (scoped) => {
-        router.setPtc(Boolean(scoped.get?.('omoPtcMode')) && Boolean(scoped.get?.('ptcRuntime')) && router.ptc !== null)
-        return () => router.setPtc(false)
+        scoped.effect(() => {
+          router.setPtc(Boolean(scoped.get?.('omoPtcMode')) && Boolean(scoped.get?.('ptcRuntime')) && router.ptc !== null)
+          return () => router.setPtc(false)
+        })
       })
     }
   }

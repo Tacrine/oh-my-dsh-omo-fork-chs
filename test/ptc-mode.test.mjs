@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as controller from '../ptc-mode.mjs'
 import { createPtcModeGate, PtcModeRouter } from '../ptc-mode-gate.mjs'
+import { readFileSync } from 'node:fs'
 
 function makeTools() {
   return {
@@ -95,16 +96,17 @@ class FakePtcRegistry {
   }
 }
 
-function makeCtx({ service, runtime = {} } = {}) {
+function makeCtx({ service, runtime } = {}) {
   const tools = makeTools()
   const systemPrompt = makeSystemPrompt()
   const injected = []
   let provideService = service
+  const warnings = []
   const ctx = {
     tools,
     systemPrompt,
-    logger: { warn(message) { this.warnings.push(message) } },
-    warnings: [],
+    logger: { warn(message) { warnings.push(message) } },
+    warnings,
     get(name) {
       if (name === 'omoPtcMode') return provideService
       if (name === 'ptcRuntime') return runtime
@@ -123,6 +125,25 @@ function makeCtx({ service, runtime = {} } = {}) {
     injected,
   }
   return ctx
+}
+
+/** Run the inject callback with a scoped context whose effects can be withdrawn. */
+function activateScopedService(ctx) {
+  const effects = []
+  const scoped = {
+    get: ctx.get,
+    tools: ctx.tools,
+    systemPrompt: ctx.systemPrompt,
+    effect(callback) {
+      const disposer = callback()
+      effects.push(disposer)
+      return disposer
+    },
+  }
+  ctx.injected[0].callback(scoped)
+  return () => {
+    for (const disposer of effects.reverse()) disposer?.()
+  }
 }
 
 function loadFakeModules() {
@@ -150,19 +171,19 @@ test('gate installs one resident root and keeps native-fallback active without a
   assert.equal(router.activeBackend, router.native)
 })
 
-test('service switch is synchronous and never exposes an unavailable root', async () => {
+test('sync-transition service switch is synchronous and never-unavailable', async () => {
   const ctx = makeCtx({ service: { version: 1 }, runtime: { type: 'typescript' } })
   const gate = createPtcModeGate({ loadModules: loadFakeModules })
   await gate.apply(ctx)
   const router = ctx.tools.roots[0]
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['run_code'])
 
-  const disposeService = ctx.injected[0].callback(ctx)
+  const disposeService = activateScopedService(ctx)
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['run_code'])
   disposeService()
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['native-tool'])
 
-  const disposeAgain = ctx.injected[0].callback(ctx)
+  const disposeAgain = activateScopedService(ctx)
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['run_code'])
   disposeAgain()
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['native-tool'])
@@ -224,7 +245,7 @@ test('PTC backend is constructed with official apply semantics', async () => {
   assert.deepEqual(captured, { name: 'run_code', host: 'bound' })
 })
 
-test('legacy unmount-only root supervisor fails with a ToolRegistryUnavailableError', async () => {
+test('legacy-unmount-fails: unmount-only root supervisor throws ToolRegistryUnavailableError', async () => {
   class NaiveRootsService {
     constructor() {
       this.roots = new Map()
@@ -261,17 +282,51 @@ test('register and include are forwarded with the complete ToolRegistry interfac
   assert.equal(typeof router.getAll, 'function')
 })
 
-test('prompt sections are registered with official names and PTC text only when active', async () => {
+test('only the public SDK section is registered and renders only when PTC is active', async () => {
   const ctx = makeCtx({ service: undefined, runtime: { type: 'typescript' } })
   const gate = createPtcModeGate({ loadModules: loadFakeModules })
   await gate.apply(ctx)
-  assert.deepEqual(ctx.systemPrompt.sections.map((section) => section.name), ['tools:ptc-only', 'tools:sdk'])
-  const ptcOnly = ctx.systemPrompt.sections[0]
-  const sdk = ctx.systemPrompt.sections[1]
-  assert.equal(ptcOnly.text({ toolStep: undefined }), '')
+  assert.deepEqual(ctx.systemPrompt.sections.map((section) => section.name), ['tools:sdk'])
+  const sdk = ctx.systemPrompt.sections[0]
   assert.equal(sdk.text({ toolStep: undefined }), '')
   const router = ctx.tools.roots[0]
   router.setPtc(true)
-  assert.equal(ptcOnly.text({ toolStep: { declarations: [{ name: 'run_code' }] } }), '`run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.')
   assert.equal(sdk.text({ toolStep: { declarations: [{ name: 'run_code' }] } }), 'PTC_SDK')
+})
+
+test('gate source does not copy private PTC-only instruction or register its section name', () => {
+  const source = readFileSync(new URL('../ptc-mode-gate.mjs', import.meta.url), 'utf8')
+  assert.equal(source.includes('tools:ptc-only'), false)
+  assert.equal(source.includes('is the only tool you can call directly'), false)
+})
+
+test('failed PTC backend initialization stays on native and logs the error', async () => {
+  class FailingPtcRegistry {
+    constructor() {
+      throw new Error('ptc backend construction failed')
+    }
+  }
+  const ctx = makeCtx({ service: { version: 1 }, runtime: { type: 'typescript' } })
+  const gate = createPtcModeGate({
+    loadModules: async () => ({ NativeToolRegistry: FakeNativeRegistry, PtcToolRegistry: FailingPtcRegistry }),
+  })
+  await gate.apply(ctx)
+  const router = ctx.tools.roots[0]
+  assert.equal(router.ptc, null)
+  assert.equal(router.usePtc, false)
+  assert.deepEqual(router.getAll().map((tool) => tool.name), ['native-tool'])
+  assert.match(ctx.warnings.join('\n'), /PTC backend unavailable.*ptc backend construction failed/)
+  const sdk = ctx.systemPrompt.sections.find((section) => section.name === 'tools:sdk')
+  assert.equal(sdk.text({ toolStep: { declarations: [{ name: 'run_code' }] } }), '')
+})
+
+test('without a PTC runtime the router keeps the native branch and logs the reason', async () => {
+  const ctx = makeCtx({ service: { version: 1 }, runtime: undefined })
+  const gate = createPtcModeGate({ loadModules: loadFakeModules })
+  await gate.apply(ctx)
+  const router = ctx.tools.roots[0]
+  assert.equal(router.ptc, null)
+  assert.equal(router.usePtc, false)
+  assert.deepEqual(router.getAll().map((tool) => tool.name), ['native-tool'])
+  assert.match(ctx.warnings.join('\n'), /ptcRuntime unavailable/)
 })
