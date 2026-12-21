@@ -132,7 +132,7 @@ npm run port -- --src <dir holding cordis.patch.yml>
 - **开启**：本包 10 个 preset 的模型顶层直接工具是 `run_code`；其余工具作为 PTC SDK binding 通过 `run_code` 调用。`workflow-ptc`、`tool-workflow`、`tool-ralph` 等现有工具按嵌套 binding 调用。
 - **关闭**：回到此前的原生直接工具目录，不残留 `run_code` 根选择，也不出现 `ToolRegistryUnavailableError`。
 - **持久化**：开关由 Host 写入 profile 的 `cordis.patch.yml`，不另存状态文件，不改变 `ptc-runtime.executionMode`，也不改变 Host 全局默认 Agent Preset。
-- **与 `dsh-flash-presets`/`fl_bash` 共存**：本包不安装、不依赖、不修改 `dsh-flash-presets`；用户自行安装后，`fl_bash` 只作为 PTC SDK 的外部工具绑定参与 `run_code`。
+- **与其它 Shell 插件共存**：本包不安装、不依赖、不修改任何具体 Shell provider；Shell 工具由 Host 与其它插件独立管理，本包不会自动选择或提升某个 provider。
 
 ### caveman 目录与预设激活
 
