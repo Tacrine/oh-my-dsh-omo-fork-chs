@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.1] — 2026-12-20
 
 当前工作区目标包版本：**0.7.0**。
 
@@ -42,6 +42,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 负例均真红后还原：注释里插一个禁止子串 → `DIFFERS`；八行缩进 10→12、删 `interrupt: false`、把 `name:` 改成整值 `'@deepseek-ai/dsh-tool-subagent'`、给 `omo-sisyphus` 加 `interrupt:` → 新测试各自红；`idRows` 常量 +1 → `EXIT=1`；baseline 换回旧版 → `line count differs`；`eligible()` 放宽成忽略 `composedPreset` 或忽略 `parentSession` → 既有负例各自红。
 - `baseline/README.md` 的六个数字**没有任何门禁覆盖**（门禁不读它）；本任务的等值比对是自带的检查，不是门禁。
 - `npm test` 通过（`test/machine-path-regex.test.mjs` 11/11，`test/persona-pruning.test.mjs` 15/15）；`node tools/check-package.mjs` 退出 0、`verdict: "OK"`，A6 `11 persona file(s)`、A14 `0 tolerated position(s)` / `0 stale entr(ies)`、A14-allowlist `size=0`；`node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <node_modules 绝对路径>` 报告 `IDENTICAL` 且 `yamlCompare: ok`。
+
+## [0.5.1] — 2026-12-11
+
+### Changed
+
+- **Machine-local paths removed from the vendored persona prose.** Ten committed positions named absolute paths from the machine the localization work was done on — eight in `personas/prometheus.md` (one bare helper path plus seven `node "..."` recovery invocations), one in `personas/sisyphus.md`, and one illustrative temporary-directory example in `personas/librarian.md`. All ten now carry portable placeholders: `<DSH_X_HOME>` for the helper script path, `<临时目录>` for the temporary-directory example. The prose around them is unchanged.
+- **The machine-path gate is zero-tolerance.** `MACHINE_PATH_ALLOWLIST` was drained from ten enumerated entries to empty and `MACHINE_PATH_ALLOWLIST_SIZE` follows it to 0, so A14 fails on any machine path anywhere instead of tolerating ten named lines. The stale-entry check is kept: a listed position that stops matching still fails.
+- **The persona byte pins were re-measured.** `PERSONA_TABLE` now pins the edited files at their measured sizes: `prometheus.md` 50165 bytes (was 50028), `sisyphus.md` 30413 (was 30423), `librarian.md` 11498 (was 11515).
+- **The "personas are byte-identical to the source bundle" contract is dropped.** It was mutually exclusive with the rule that no committed file names a machine absolute path, and portability wins: persona drift is now caught by the measured byte counts in `PERSONA_TABLE` alone. `NOTICE.md` Modification #8 and the two related comment blocks in `tools/check-package.mjs` were restated to match.
+
+### Added
+
+- **Two anti-regression assertions for the machine-path scan.** `test/machine-path-regex.test.mjs` now asserts that the tolerated-position allowlist is an empty array paired with a zero size constant (read from the tool's source, so an entry cannot be re-added silently), and that a global pass over a line carrying a URL and a relative path around an assembled fixture yields exactly one match.
+
+### Verification
+
+- `node tools/check-package.mjs` exits 0 with `verdict: "OK"`: A1 reports `version=0.5.1`, A6 `11 persona file(s)`, A12 `14/14 required strings present`, A14 reports `0 machine-path match(es), 0 tolerated position(s), 0 stale entr(ies)`. `npm test` passes. `node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <absolute node_modules path>` reports `IDENTICAL` with `yamlCompare: ok`.
 
 ## [0.5.0] — 2026-11-25
 
