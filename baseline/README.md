@@ -12,23 +12,21 @@ that this fork vendors from. It was captured by reversing the three port rewrite
 and applies the inverse of the rules in `tools/lib/rewrites.mjs`.
 
 - Source: the repository's own `cordis.patch.yml` (the published agentPreset form)
-- Source byte count: 43168
-- Source line count: 958
-- Source SHA256: `B910E691FDAD40B273FBEBF07924F735161C6886305377ACDC6F6D5CB84D34DC`
+- Source byte count: 56668
+- Source line count: 1241
+- Source SHA256: `1D774A0882482421913EAAA8483D5DBC91FAEA9CDD910EC60B2F28EFFFE34472`
 
-The baseline file in this directory is the **pre-port** form: 42247 bytes, 958 lines,
-SHA256 `D23CB9303F2D08C5D191E5163B3D4DA74A33B17C7EBF03EA2CB7D280C7B4272C`. It differs from the
+The baseline file in this directory is the **pre-port** form: 55781 bytes, 1241 lines,
+SHA256 `9F2B8371F5D8BAF4F10408290747687987D6BA50339569F57F0ACA04BEDD1208`. It differs from the
 source because the three port rewrites transform the package reference and persona-file paths.
 Re-applying those rewrites (`node tools/port-patch.mjs --src baseline`) reproduces the published
 patch byte for byte, which is what the verification chain proves.
 
-The baseline also carries one plugin mount row written in the pre-port scope. That row is the
-inverse rewrite of the published `caveman` plugin row — the same transformation every other pre-port
-reference in this file went through — so it is this repository's own spelling of a mount rather than
-a stray reference: the baseline is a frozen snapshot of the source patch, and the source patch now
-mounts a second module of this package by name. This sidecar names the row by its shape rather than
-by its literal text; the file itself carries the bytes, and the count that matters is asserted
-against the file, not against prose.
+There are 37 rewritten sites: two persona self-references, eight persona file anchors,
+and twenty-seven other package-name occurrences (the header, four MCP tool gates, one
+Caveman catalog, nine scoped activations, one root-goal adapter and eleven PTC mode rows). The
+repository patch includes fork-specific changes; this derived file is not a new
+capture from the original upstream deployment.
 
 ## Upstream provenance
 

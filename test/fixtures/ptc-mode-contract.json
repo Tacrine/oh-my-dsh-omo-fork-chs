@@ -1,0 +1,29 @@
+{
+  "controllerRowId": "ptc-mode-controller",
+  "controllerSubpath": "@tacrine_f/oh-my-dsh-omo-fork-chs/ptc-mode",
+  "service": "omoPtcMode",
+  "gateRowId": "ptc-mode-gate",
+  "gateSubpath": "@tacrine_f/oh-my-dsh-omo-fork-chs/ptc-mode-gate",
+  "rootTool": "run_code",
+  "primaryRegistry": "@deepseek-ai/dsh-tool-registry-ptc",
+  "fallbackRegistry": "@deepseek-ai/dsh-tool-registry-native",
+  "noConfigForm": true,
+  "hostStandardPtcDiffRows": [
+    { "id": "workflow-ptc", "ptc": "disabled" },
+    { "id": "tool-workflow", "ptc": "disabled" },
+    { "id": "tool-cordis", "ptc": "removed" },
+    { "id": "tool-registry-ptc", "ptc": "added" }
+  ],
+  "gatePresets": [
+    "omo-fork-chs",
+    "omo-explore",
+    "omo-librarian",
+    "omo-oracle",
+    "omo-momus",
+    "omo-metis",
+    "omo-sisyphus-junior",
+    "omo-hephaestus",
+    "omo-sisyphus",
+    "omo-multimodal-looker"
+  ]
+}

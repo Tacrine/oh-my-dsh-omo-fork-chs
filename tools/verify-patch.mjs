@@ -59,7 +59,7 @@ import {
 const EXPECTED_DECLARATION = { id: 'preset-omo-fork-chs', name: 'Oh My DSH Chs - OMO Fork', order: 11 }
 
 /** The number of rewrite sites the three rules must touch. */
-const EXPECTED_SITES = 16
+const EXPECTED_SITES = 37
 
 /** The placeholder every `__jsExpr` value is normalised to before comparing. */
 const JS_EXPR_PLACEHOLDER = '<js-expr>'
@@ -107,7 +107,7 @@ export function resolveRuntime(explicit) {
     throw new Error(
       `--runtime must be an absolute path (got "${candidate}"): the runtime modules are imported ` +
         'through a file:/// URL, which cannot be built from a relative path. Pass the absolute ' +
-        'path of the node_modules directory that holds js-yaml and @deepseek-ai/cordis-plugin-include.',
+        'path of the node_modules directory that contains @deepseek-ai/cordis-plugin-include.',
     )
   }
   return candidate
@@ -115,20 +115,18 @@ export function resolveRuntime(explicit) {
 
 /**
  * Load the two runtime modules. Both must come from the same runtime, because the
- * `!!js` scalars only arrive as `{__jsExpr}` nodes when the entry-list dialect is
- * supplied by the matching `@deepseek-ai/cordis-plugin-include`.
+ * `!!js` scalars arrive as `{__jsExpr}` nodes from Include's public parser.
  *
  * @param runtime - the absolute runtime `node_modules` directory.
  */
 async function loadRuntimeModules(runtime) {
   try {
-    const yaml = (await import(`file:///${runtime}/js-yaml/dist/js-yaml.mjs`)).default
-    const { entryListSchema } = await import(`file:///${runtime}/@deepseek-ai/cordis-plugin-include/lib/index.js`)
-    return { yaml, entryListSchema }
+    const { parseEntryYaml } = await import(pathToFileURL(join(runtime, '@deepseek-ai/cordis-plugin-include/lib/index.js')).href)
+    return { parseEntryYaml }
   } catch (cause) {
     throw new Error(
-      `cannot import js-yaml / @deepseek-ai/cordis-plugin-include from ${runtime}: ${cause.message}. ` +
-        'Pass --runtime <absolute node_modules> that contains both modules.',
+      `cannot import parseEntryYaml from @deepseek-ai/cordis-plugin-include at ${runtime}: ${cause.message}. ` +
+        'Pass --runtime <absolute node_modules> that contains the 0.3.x Include package.',
     )
   }
 }
@@ -237,16 +235,21 @@ async function main() {
 
   let yamlCompare = 'skipped'
   if (RUNTIME !== undefined) {
-    const { yaml, entryListSchema } = await loadRuntimeModules(RUNTIME)
-    const expectedDoc = yaml.load(expected.text, { schema: entryListSchema })
-    const patchDoc = yaml.load(flags.dump === undefined ? patchHealth.text : readDumpDocument(flags.dump), { schema: entryListSchema })
+    const { parseEntryYaml } = await loadRuntimeModules(RUNTIME)
+    const expectedDoc = parseEntryYaml(expected.text)
+    const patchDoc = parseEntryYaml(flags.dump === undefined ? patchHealth.text : readDumpDocument(flags.dump))
 
     const expectedCounter = { count: 0 }
     const patchCounter = { count: 0 }
     const normalizedExpected = normalizeJsExpr(expectedDoc, expectedCounter)
     const normalizedPatch = normalizeJsExpr(patchDoc, patchCounter)
 
-    const declaration = normalizedPatch?.find((entry) => entry.insert !== undefined)?.insert?.[0]
+    // Find the preset declaration rather than assuming it is the first row in the
+    // document. The PTC controller now shares the top-level `insert:` list with it,
+    // so the first entry is a row, not the declaration this comparison describes.
+    const declaration = normalizedPatch
+      ?.flatMap((entry) => entry.insert ?? [])
+      .find((row) => row.name === '@deepseek-ai/dsh-agent-preset')
     if (declaration === undefined) {
       differences.push('yaml: no declaration row found in the published patch')
     } else {
@@ -261,7 +264,10 @@ async function main() {
       if (declaration.config?.order !== EXPECTED_DECLARATION.order) {
         differences.push(`yaml: config.order is ${declaration.config?.order}, expected ${EXPECTED_DECLARATION.order}`)
       }
-      const expectedPlugins = normalizedExpected?.find((entry) => entry.insert !== undefined)?.insert?.[0]?.config?.plugins
+      const expectedPlugins = normalizedExpected
+        ?.flatMap((entry) => entry.insert ?? [])
+        .find((row) => row.name === '@deepseek-ai/dsh-agent-preset')
+        ?.config?.plugins
       if (Array.isArray(expectedPlugins) && Array.isArray(declaration.config?.plugins)) {
         if (expectedPlugins.length !== declaration.config.plugins.length) {
           differences.push(`yaml: config.plugins.length is ${declaration.config.plugins.length}, source has ${expectedPlugins.length}`)

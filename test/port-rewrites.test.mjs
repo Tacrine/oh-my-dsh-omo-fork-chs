@@ -33,7 +33,7 @@ const localAnchor = (file) =>
  * through this package's own `./persona` plugin (so it can swap to `prometheus.md`
  * while `/plan` is active), which makes that preset a second SELF-REFERENCE row
  * rather than a ninth persona anchor. The two counts move together — one anchor
- * becomes a self-reference — which is why the total stays 16: 2 + 8 + 6.
+ * becomes a self-reference — which is why the total is 37: 2 + 8 + 27.
  */
 const PERSONA_FILES = [
   'explore.md',
@@ -57,10 +57,16 @@ function minimalPatch() {
     `          - id: persona-plugin`,
     `            name: '${LOCAL_PACKAGE}/persona'`,
     ...PERSONA_FILES.map((file) => `          - id: row-${file}\n            persona: !!js process.getBuiltinModule('node:fs').readFileSync(${localAnchor(file)}, 'utf8')`),
-    `          - id: caveman-autoload`,
-    `            name: '${LOCAL_PACKAGE}/caveman'`,
+    `          - id: caveman-catalog`,
+    `            name: '${LOCAL_PACKAGE}/caveman-catalog'`,
+    ...Array.from({ length: 9 }, () => `            name: '${LOCAL_PACKAGE}/caveman-activation'`),
+    `            name: '${LOCAL_PACKAGE}/sisyphus-root-goal'`,
     `          - id: tool-gate`,
     `            name: '${LOCAL_PACKAGE}/tool-gate'`,
+    `- insert:`,
+    `    - id: ptc-mode-controller`,
+    `      name: '${LOCAL_PACKAGE}/ptc-mode'`,
+    ...Array.from({ length: 10 }, (_, index) => `          - id: ptc-mode-gate-${index}\n            name: '${LOCAL_PACKAGE}/ptc-mode-gate'`),
     `- insert:`,
     `    - id: preset-omo-sisyphus-junior`,
     `      config:`,
@@ -85,10 +91,10 @@ function minimalPatch() {
   ].join('\n')
 }
 
-test('the three rewrite groups count exactly 2 / 8 / 6', () => {
+test('the three rewrite groups count exactly 2 / 8 / 27', () => {
   const result = applyRewrites(minimalPatch(), PACKAGE)
-  assert.deepEqual(result.counts, { name: 2, persona: 8, comment: 6 })
-  assert.equal(result.sites.length, 16, 'the three groups touch sixteen sites in total')
+  assert.deepEqual(result.counts, { name: 2, persona: 8, comment: 27 })
+  assert.equal(result.sites.length, 37, 'the three groups touch thirty-seven sites in total')
 })
 
 test('the persona anchors are rewritten in source order', () => {

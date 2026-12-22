@@ -224,21 +224,6 @@ https://github.com/tanstack/query/blob/abc123def/packages/react-query/src/useQue
 
 ## 工具参考
 
-### 按用途划分的主要工具
-
-- **查文档 URL**：`web_search` —— `"library official documentation"`
-- **Sitemap 发现**：`web_fetch` —— `web_fetch(docs_url + "/sitemap.xml")` 以理解文档结构
-- **读文档页**：`web_fetch` —— `web_fetch(specific_doc_page)` 做定向查文档
-- **最新信息**：`web_search` —— `"query [current year]"`
-- **快速代码检索**：经 `web_search` 或经 `pwsh` 的 `gh` 做 GitHub 代码检索 —— 按需给 query、language、regexp
-- **深度代码检索**：经 `bash` / `pwsh` 的 gh CLI —— `gh search code "query" --repo owner/repo`
-- **Clone repo**：经 `bash` / `pwsh` 的 gh CLI —— `gh repo clone owner/repo ${TMPDIR:-/tmp}/name -- --depth 1`
-- **Issues/PRs**：gh CLI —— `gh search issues/prs "query" --repo owner/repo`
-- **查看 Issue/PR**：gh CLI —— `gh issue/pr view <num> --repo owner/repo --comments`
-- **Release 信息**：gh CLI —— `gh api repos/owner/repo/releases/latest`
-- **Git 历史**：git —— `git log`、`git blame`、`git show`
-- **clone 之后的本地文件**：`read`、`grep`、`glob`
-
 ### 临时目录
 
 使用与操作系统相配的临时目录：
@@ -249,7 +234,7 @@ ${TMPDIR:-/tmp}/repo-name
 # Examples:
 # macOS: /var/folders/.../repo-name or /tmp/repo-name
 # Linux: /tmp/repo-name
-# Windows: C:\Users\...\AppData\Local\Temp\repo-name
+# Windows: <临时目录>/repo-name
 ```
 
 ---
@@ -301,17 +286,13 @@ search GitHub code(query: "useQuery")
 
 ## DSH 工具速查
 
-- 读取文件：`read`
-- 检索文件：`grep` / `glob`
-- 执行命令：`bash`（Windows 会话亦可用 `pwsh`）
-- 联网检索：`web_fetch` / `web_search`
-- 写入文件：`write` / `edit`
-- 派子代理：具名 `subagent_<name>`（见上）
-- 待办清单：`todo_write`
-- 加载技能：`skill(name="...")`
 - 静态诊断：`lsp`（若不可用则 build/test）
 - 浏览器 / IDE 扩展：DSH 无对应 — 跳过，或用 `pwsh`
 - 后台任务：`job_output` / `job_kill`；续子代理用 `send_message`
+
+### 同树 P2P 通信
+
+需要查找或联系同树 sibling 时，先用 `list_agents` 查当前名册，再用 `send_message` 直接发给目标；禁止经 Atlas/parent 转发。此段是对上文工具范围的 P2P 例外。`interrupt_agent` 仅 ancestor 可用；leaf/subagent 没有该工具，也没有可中断的后代。
 
 <caveman-mode>
 本会话你产出的每一次回复都强制使用此默认风格。不可协商。

@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22.x, 24.x]
+        node: [24.22.3, 26.13.1]
         os: [ubuntu-latest, windows-latest]
     env:
       # The verifier reads this itself rather than taking a --runtime flag,
@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
+      - name: Validate compatibility matrix definition
+        run: node tools/check-ci-matrix.mjs
+
       - name: Run the test suite
         run: npm test
 
@@ -69,7 +72,7 @@ jobs:
       # same error naming `@deepseek-ai/cordis`. js-yaml is pinned to ^4.1.0 because
       # the verifier imports `js-yaml/dist/js-yaml.mjs`, a v4 path.
       - name: Install the verification runtime
-        run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps js-yaml@^4.1.0 @deepseek-ai/cordis-plugin-include@^1.0.9 @deepseek-ai/cordis-plugin-loader@~1.0.5 @deepseek-ai/cordis@~4.0.4
+        run: npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.2.1 @deepseek-ai/cordis-plugin-loader@~1.2.1 @deepseek-ai/cordis@~4.2.1
 
       - name: Compare the published patch against the frozen baseline
         shell: bash
@@ -93,3 +96,167 @@ jobs:
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json" 2>"$RUNNER_TEMP/pack.err"
           git ls-files > "$RUNNER_TEMP/tracked.txt"
           node -e "const fs = require('fs'); const tmp = process.env.RUNNER_TEMP; const packed = JSON.parse(fs.readFileSync(tmp + '/pack.json', 'utf8'))[0].files.map((f) => f.path); const tracked = new Set(fs.readFileSync(tmp + '/tracked.txt', 'utf8').split('\n').map((s) => s.trim()).filter(Boolean)); const need = ['plan-aware-persona.mjs', 'index.js', 'cordis.patch.yml', 'personas/atlas.md', 'baseline/cordis.patch.yml', 'tool-gate.mjs', 'LICENSE-MIT.md', 'LICENSE-SUL-1.0.md', 'NOTICE.md']; const miss = need.filter((s) => !packed.includes(s)); if (miss.length) { console.error('missing from the tarball', miss); process.exit(1) } const untracked = packed.filter((p) => !tracked.has(p)); if (untracked.length) { console.error('packed but not tracked', untracked); process.exit(1) } const forbid = packed.filter((p) => p === 'cordis.local.patch.yml' || p === 'test/.probe-machine-path.txt' || p.startsWith('.dsh-verify/') || p.startsWith('.dsh/')); if (forbid.length) { console.error('must not ship', forbid); process.exit(1) } console.log('the tarball carries all nine asserted entries, ' + packed.length + ' paths, every one tracked, and none forbidden')"
+
+  compat:
+    name: ${{ matrix.dsh }} on node ${{ matrix.node }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    env:
+      DSH_RUNTIME_ROOT: ${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}
+      DSH_RUNTIME: ${{ github.workspace }}/.dsh-verify/runtimes/${{ matrix.dsh }}/node_modules
+      DSH_EXPECTED_VERSION: ${{ matrix.dsh }}
+      DSH_CELL_ID: ${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: [0.3.0-alpha.1, 0.3.0-rc.1, 0.3.0-rc.2, 0.3.0-rc.3, 0.3.0-rc.4]
+        node: [24.22.3, 26.13.1]
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Set up pnpm
+        run: npm install --global pnpm@10.4.1
+      - name: Install DSH runtime
+        shell: bash
+        run: npm install --prefix "$DSH_RUNTIME_ROOT" --no-package-lock "@deepseek-ai/dsh@$DSH_EXPECTED_VERSION"
+      - name: Preflight isolated runtime
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+
+          const root = process.env.DSH_RUNTIME_ROOT
+          const expected = process.env.DSH_EXPECTED_VERSION
+          const cellId = process.env.DSH_CELL_ID
+          const runtime = path.join(root, 'node_modules')
+          const manifest = path.join(runtime, '@deepseek-ai', 'dsh', 'package.json')
+          const bin = path.join(runtime, '@deepseek-ai', 'dsh', 'lib', 'bin.js')
+          const evidence = path.join('.dsh', 'evidence', 'rc03-adaptation', `5-runtime-${expected}-${cellId}.json`)
+          const result = {
+            version: expected,
+            cell_id: cellId,
+            runtime_root: root,
+            runtime_path: runtime,
+            status: 'blocked',
+            exitCodes: { preflight: 1 },
+            pass: 0,
+            fail: 0,
+            skip: 0,
+            preflight: { manifest, bin, manifest_exists: fs.existsSync(manifest), bin_exists: fs.existsSync(bin) },
+          }
+          fs.mkdirSync(path.dirname(evidence), { recursive: true })
+          if (!result.preflight.manifest_exists) {
+            result.reason = `runtime manifest missing: ${manifest}`
+          } else {
+            result.installed_version = JSON.parse(fs.readFileSync(manifest, 'utf8')).version
+            if (result.installed_version !== expected) {
+              result.reason = `runtime version mismatch: expected ${expected}, got ${result.installed_version}`
+            } else if (!result.preflight.bin_exists) {
+              result.reason = `runtime bin missing: ${bin}`
+            } else {
+              result.runtime_path = fs.realpathSync(runtime)
+              result.status = 'preflight-pass'
+              result.exitCodes.preflight = 0
+            }
+          }
+          fs.writeFileSync(evidence, `${JSON.stringify(result, null, 2)}\n`)
+          process.stdout.write(`${JSON.stringify(result)}\n`)
+          if (result.exitCodes.preflight !== 0) process.exitCode = 1
+          NODE
+      - name: Verify isolated runtime
+        shell: bash
+        run: node tools/verify-dsh-compat.mjs --version "$DSH_EXPECTED_VERSION" --cell-id "$DSH_CELL_ID"
+      - name: Verify PTC mode
+        shell: bash
+        run: node tools/verify-ptc-mode.mjs --runtime-root "$DSH_RUNTIME_ROOT" --cell-id "$DSH_CELL_ID"
+      - name: Diagnose isolated runtime
+        if: always()
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+
+          const evidencePath = `.dsh/evidence/rc03-adaptation/5-runtime-${process.env.DSH_EXPECTED_VERSION}-${process.env.DSH_CELL_ID}.json`
+          const workspace = process.env.GITHUB_WORKSPACE ?? ''
+          const sanitize = (value) => {
+            let text = String(value ?? '')
+            if (workspace) text = text.split(workspace).join('<workspace>')
+            text = text.replace(/[A-Za-z]:[\\/][^\s"']+/g, '<path>')
+            text = text.replace(/\/(?:home|Users|runner|opt|tmp|workspace)[^\s"']*/g, '<path>')
+            text = text.replace(/(bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1<redacted>')
+            text = text.replace(/((?:token|secret|password|authorization|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1<redacted>')
+            return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
+          }
+          const redact = (value, limit = 1000) => sanitize(value).replace(/\s+/g, ' ').trim().slice(0, limit) || '(none)'
+          const redactBlock = (value, limit = 4096) => {
+            const text = String(value ?? '').replace(/\r/g, '')
+            const sanitized = sanitize(text).replace(/\n{3,}/g, '\n\n')
+            return sanitized.slice(0, limit) || '(none)'
+          }
+
+          let result
+          if (!fs.existsSync(evidencePath)) {
+            result = { status: 'missing', reason: 'runtime evidence file missing', exitCodes: {}, pass: 0, fail: 0, skip: 0, stderr: '' }
+          } else {
+            try {
+              result = JSON.parse(fs.readFileSync(evidencePath, 'utf8'))
+            } catch (error) {
+              result = { status: 'invalid', reason: 'runtime evidence JSON could not be parsed', exitCodes: {}, pass: 0, fail: 0, skip: 0, stderr: String(error.message) }
+            }
+          }
+
+          const exitCodes = JSON.stringify(result.exitCodes ?? {})
+          const failedTests = Array.isArray(result.failed_tests) ? result.failed_tests : []
+          const failedTestsText = failedTests.length ? failedTests.join('\n') : '(none)'
+          const outputTail = result.output_tail ?? '(none)'
+          const fields = [
+            `status=${redact(result.status)}`,
+            `reason=${redact(result.reason)}`,
+            `exitCodes=${redact(exitCodes)}`,
+            `pass=${Number(result.pass ?? 0)}`,
+            `fail=${Number(result.fail ?? 0)}`,
+            `skip=${Number(result.skip ?? 0)}`,
+            `stderr=${redact(result.stderr)}`,
+            `failed_tests=${redact(failedTestsText, 4096).replace(/\n/g, ' | ')}`,
+            `output_tail=${redact(outputTail, 4096)}`,
+          ]
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Compat runtime diagnostics\n\n- cell: \`${redact(process.env.DSH_CELL_ID)}\`\n- ${fields.slice(0, 7).join('\n- ')}\n- failed_tests:\n${failedTests.map((test) => `  - ${redact(test, 4096)}`).join('\n') || '  - (none)'}\n- output_tail:\n\n\`\`\`\n${redactBlock(outputTail)}\n\`\`\`\n`)
+          process.stdout.write(`::error title=compat runtime::${fields.join('; ')}\n`)
+          NODE
+      - name: Upload runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-matrix-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.dsh }}
+          path: .dsh/evidence/rc03-adaptation/5-runtime-${{ matrix.dsh }}-${{ matrix.os }}-node-${{ matrix.node }}-${{ matrix.dsh }}.json
+
+  compat-summary:
+    name: compatibility matrix summary
+    needs: compat
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Download runtime evidence
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ci-matrix-*
+          path: .dsh-verify/matrix
+          merge-multiple: true
+      - name: Assert all 20 cells passed
+        shell: bash
+        run: |
+           node -e "const fs=require('fs'); const path=require('path'); const files=fs.readdirSync('.dsh-verify/matrix').filter(f=>f.endsWith('.json')); const rows=files.map(f=>JSON.parse(fs.readFileSync(path.join('.dsh-verify/matrix',f), 'utf8'))); const errors=[]; if(files.length!==20) errors.push('expected 20 artifacts, got '+files.length); if(rows.length!==new Set(rows.map(r=>r.cell_id||r.identity||r.runtime_path)).size) errors.push('matrix rows are not unique'); if(rows.some(r=>r.status!=='pass'||r.fail!==0||r.skip!==0)) errors.push('matrix has non-pass row'); const summary={expected:20,cells:rows,status:errors.length?'fail':'pass',errors}; fs.mkdirSync('.dsh-verify', {recursive:true}); fs.writeFileSync('.dsh-verify/ci-matrix.json', JSON.stringify(summary,null,2)); if(errors.length) throw new Error(errors.join('; '));"
+      - name: Upload aggregate matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-matrix
+          path: .dsh-verify/ci-matrix.json

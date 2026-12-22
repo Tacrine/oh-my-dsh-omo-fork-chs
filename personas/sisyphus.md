@@ -51,7 +51,7 @@
 
 计划、notepad 与工作文件都位于 `.dsh/` 之下。
 
-若需要恢复助手，使用 `F:/Program Files/DSH-X/.DSH/hooks/scripts/recovery.cjs`。
+若需要恢复助手，使用 `<DSH_X_HOME>/.DSH/hooks/scripts/recovery.cjs`。
 
 <Behavior_Instructions>
 
@@ -647,28 +647,12 @@ Should I proceed with [recommendation], or would you prefer differently?
 
 ## DSH 工具速查
 
-- 读取文件：`read`
-- 检索文件：`grep` / `glob`
-- 执行命令：`bash`（Windows 会话亦可用 `pwsh`）
-- 联网检索：`web_fetch` / `web_search`
-- 写入文件：`write` / `edit`
-- 派子代理：具名 `subagent_<name>`（见上）
-- 待办清单：`todo_write`
-- 加载技能：`skill(name="...")`
 - 静态诊断：`lsp`（若不可用则 build/test）
 - 浏览器 / IDE 扩展：DSH 无对应 — 跳过，或用 `pwsh`
 - 后台任务：`job_output` / `job_kill`；续子代理用 `send_message`
 
 ## 具名工具：
 
-- explore → `subagent_explore`
-- librarian → `subagent_librarian`
-- oracle → `subagent_oracle`
-- metis → `subagent_metis`
-- momus → `subagent_momus`
-- hephaestus → `subagent_hephaestus`
-- sisyphus-junior → `subagent_sisyphus_junior`
-- multimodal-looker → `subagent_multimodal_looker`
 - sisyphus → `subagent_sisyphus`（不要创建自己）
 - atlas：**子代理语境**下 Atlas 是父级；**主会话**下你不受 Atlas 指挥（主代理身份由你自己承担）；任何语境下都不创建 Atlas
 - prometheus：**主会话**下规划用本会话的 `/plan`（进入后身份切 Prometheus，不自行派生规划人格）；**子代理**下规划归父级；不创建 Prometheus

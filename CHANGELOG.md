@@ -4,6 +4,45 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+当前工作区目标包版本：**0.7.0**。
+
+### Added
+
+- **DSH 0.3.x-only compatibility contract.** All 25 DSH peer ranges now require `>=0.3.0-alpha.1 <0.4.0-0`; DSH 0.1/0.2 compatibility is no longer declared. Installation examples pin the package to `0.6.1` so stale `0.5.1` specs cannot be selected accidentally.
+
+- **默认开启的 PTC 模式开关。** 新增顶层 `ptc-mode-controller` row 与每个 preset 的 `ptc-mode-gate`，在 Host Plugin Manager 的 bundle Rows 页面提供原生启用/停用开关。开启时，模型顶层直接工具为 `run_code`，其余工具作为 PTC SDK binding；关闭时回到原生直接工具目录。根选择常驻，不卸载、不换装，并保留 `workflow-ptc`、`tool-workflow`、`tool-ralph` 的嵌套调用能力。同时新增 `@deepseek-ai/dsh-tool-registry-native` 与 `@deepseek-ai/dsh-tool-registry-ptc` peer，DSH peer 总数由 25 条增至 27 条。
+
+- **八个子代理 preset 各挂一条点对点通信插件。** `omo-explore` / `omo-librarian` / `omo-oracle` / `omo-momus` / `omo-metis` / `omo-sisyphus-junior` / `omo-hephaestus` / `omo-multimodal-looker` 各新增一条 `@deepseek-ai/dsh-tool-subagent-control` 行，配置 `interrupt: false`：注册 `send_message`、`list_agents`、`wait_agent`，省掉 `interrupt_agent` schema（中断仍只允许祖先执行，而这八个 preset 没有 spawn 行、本就没有后代）。`omo-fork-chs` 与 `omo-sisyphus` 的既有挂载一字未动。
+- **新增配置语义测试 `test/subagent-control-mount.test.mjs`**（5 个 `test()` 块，已入索引）：断言 `- id: tool-subagent-control` 全文恰 10 处、八个 block 各一处且四行前导空格恰为 10/12/12/14、缩进等于同 block 的 `- id: tool-web`（`omo-multimodal-looker` 为 `- id: tool-fs`）、`omo-fork-chs` 与 `omo-sisyphus` 的非注释行无 `interrupt:` 键、八个 block 的非注释行整值不含 spawn/workflow/ralph/ask-user/planning 行与 `agent-team`。
+
+### Changed
+
+- **`cordis.patch.yml` 的 preset 说明注释重写（12 行 → 18 行）。** 原文断言"其余八个的缺失即 deny 列表"与"`command-goal`/`tool-goal` 留在 host plane 对所有 preset 成立"，两句都已被现状推翻；新文本写明十个 preset 都挂同一条 messaging 行、八个以 `interrupt: false` 挂载，并说明 `command-goal`/`tool-goal` 只由主 preset 直挂、`omo-sisyphus` 经 `sisyphus-root-goal` 适配器到达。
+- **A16 常量按实测重钉。** `tools/check-package.mjs` 的 patch 形状断言从 1168 行 / 208 个 `- id:` 改为实测的 **1206 行 / 216 个 `- id:`**（1168 − 12 + 18 + 8×4），两处报错文案同步。
+- **`baseline/cordis.patch.yml` 由 `npm run baseline` 重新生成**（`name-inversions=2 persona-inversions=8 comment-inversions=16`），`baseline/README.md` 的六个字节/行数/SHA256 值按实测重钉。
+- **persona 中的机器绝对路径清零，A14 白名单归零。** `personas/prometheus.md`（8 处：1 处裸路径 + 7 处 `node "..."` 恢复调用模板，另在行内补一句 `<DSH_X_HOME>` 定义）、`personas/sisyphus.md`（1 处）、`personas/librarian.md`（1 处临时目录示例），共 10 处机器路径改为 `<DSH_X_HOME>` 与 `<临时目录>` 占位符；`tools/check-package.mjs` 的 `MACHINE_PATH_ALLOWLIST` 由 10 条降为 0 条、`MACHINE_PATH_ALLOWLIST_SIZE` 同步为 0，A14 机器路径扫描改为零容忍（stale-entry 检查保留）。
+- **三份 persona 字节数与剪枝冻结指纹重钉。** `PERSONA_TABLE` 按实测字节重钉：`prometheus.md` 49849 B（原 49712）、`sisyphus.md` 29797 B（原 29807）、`librarian.md` 10068 B（原 10085）。`test/persona-pruning.test.mjs` 的 `frozen` 三项按「HEAD 全文 → 只施加声明替换 → 期望原文」重算：`prometheus.md` 50165 B、插入点 `[48361, 2]`（原 50028 B、`[48224, 2]`）；`sisyphus.md` 30413 B、`[28241, 2]` 与 `[28461, 4]`（原 30423 B、`[28251, 2]` 与 `[28471, 4]`）；`librarian.md` 11498 B、`[6846, 3]` 与 `[8940, 2]`（原 11515 B、`[6846, 3]` 与 `[8957, 2]`）。
+- **放弃「persona 与 source bundle 逐字节一致」契约。** 该契约与「仓库内不得出现机器绝对路径」互斥，经确认以可移植性优先：persona 内容改由「`PERSONA_TABLE` 字节数钉 + 剪枝冻结指纹描述重建原文」两条门禁共同保证不漂移。`NOTICE.md` 的 Modification #8 与 `tools/check-package.mjs` 的两处相关注释同步改写。
+- **新增防回潮断言。** `test/machine-path-regex.test.mjs` 增加两条：`MACHINE_PATH_ALLOWLIST` 必须为空数组且尺寸常量为 0（读 `tools/check-package.mjs` 源码断言），以及带噪声上下文（URL 与相对路径夹一处装配样例）时 `MACHINE_PATH` 的匹配计数恰为 1。
+
+### Fixed
+
+- **Sisyphus goal adapter async lifecycle.** `sessionProjections` now travels through agent-local service views; official async goal registration is awaited, rollback tracks projection/tool/command/prompt handles, and disposal/reconciliation races are serialized. Existing root authorization and synchronous 0.2.x path remain covered.
+- **Include parser migration.** Verifier and gated runtime tests use official `parseEntryYaml`; rc4 verification reports `IDENTICAL`, `yamlCompare: ok`, and 26 rewrite sites.
+
+- **"Sisyphus 作为会话主代理时 `/goal` 与 goal 工具不可用"未复现，未改代码。** 任务 5 做了两项观测：(O1) 真实 `AgentPresetRegistry` 对 `omo-sisyphus` 的 roster 诊断——`sisyphus-root-goal` 行既不是 `waiting for <service>` 也不是 `never started`，`inject` 七项在 preset realm 里全部解析得到；(O2) 建模复现——会话主代理上 `eligible()` 的**全部二十条**合取项为真、`bind` 五个视图齐全，并在同一 live root 上真跑 `create_goal` → `get_goal` → `update_goal` 全链路成功（`armed` → 同 goal id → `complete`/`disarmed`，goal round driver 排入 1 条 followup），同 preset 下的 sisyphus 子代理被正确拒绝（`not admitted`）。判定为**分支 N**：本来就能用，症状另有出处。**证据边界：O2 是建模复现，不是真机观测**（`真机探针不可行`：覆盖层插入只能落在组条目上，preset 声明不是组）；因此 `lib/sisyphus-root-goal.mjs` 与 `test/sisyphus-goal-role.test.mjs` 零改动，`NOTICE.md` 未加第 12 条。真 sibling 互发与真 realm 挂载观察仍由人工 QA 兜底。
+
+### Verification
+
+- Local matrix design expands to 20 cells: five published 0.3.x prereleases × Node `24.22.3`/`26.13.1` × Ubuntu/Windows. Current sandbox blocks Node child process spawning with `EPERM`; no local runtime pass is claimed. Remote CI remains required.
+
+- `npm test` 通过；`node tools/check-package.mjs`（带 `OMO_UPSTREAM_LICENSE_SHA256`）退出 0、`verdict: "OK"`，A16 `1206 line(s), 216 "- id:" occurrence(s)`、A12 `14/14`、A14 `0 tolerated` / `0 stale`；`node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <node_modules 绝对路径>` 报告 `IDENTICAL`、`sites.length == 26`、`yamlCompare: ok`。
+- 负例均真红后还原：注释里插一个禁止子串 → `DIFFERS`；八行缩进 10→12、删 `interrupt: false`、把 `name:` 改成整值 `'@deepseek-ai/dsh-tool-subagent'`、给 `omo-sisyphus` 加 `interrupt:` → 新测试各自红；`idRows` 常量 +1 → `EXIT=1`；baseline 换回旧版 → `line count differs`；`eligible()` 放宽成忽略 `composedPreset` 或忽略 `parentSession` → 既有负例各自红。
+- `baseline/README.md` 的六个数字**没有任何门禁覆盖**（门禁不读它）；本任务的等值比对是自带的检查，不是门禁。
+- `npm test` 通过（`test/machine-path-regex.test.mjs` 11/11，`test/persona-pruning.test.mjs` 15/15）；`node tools/check-package.mjs` 退出 0、`verdict: "OK"`，A6 `11 persona file(s)`、A14 `0 tolerated position(s)` / `0 stale entr(ies)`、A14-allowlist `size=0`；`node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <node_modules 绝对路径>` 报告 `IDENTICAL` 且 `yamlCompare: ok`。
+
 ## [0.5.0] — 2026-11-25
 
 ### Added

@@ -21,10 +21,10 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { scratchDir } from './helpers/scratch.mjs'
 
 const MODULE_URL = pathToFileURL(join(import.meta.dirname, '..', 'tool-gate.mjs')).href
 const MCP_PLUGIN = '@deepseek-ai/dsh-mcp-client'
@@ -112,12 +112,12 @@ function fakeHost({ entries = loaderEntries(), registryNames = REGISTRY_NAMES } 
 
 /** A throwaway workspace directory with an optional `.dsh/mcp-servers.json`. */
 function workspace(policy) {
-  const root = mkdtempSync(join(tmpdir(), 'tool-gate-'))
+  const root = scratchDir('tool-gate-')
   if (policy !== undefined) {
     mkdirSync(join(root, '.dsh'), { recursive: true })
     writeFileSync(join(root, '.dsh', 'mcp-servers.json'), JSON.stringify(policy))
   }
-  return { path: root, remove: () => rmSync(root, { recursive: true, force: true }) }
+  return { path: root, remove: () => undefined }
 }
 
 /**
