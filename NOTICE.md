@@ -71,6 +71,12 @@ The changes made to the upstream content, relative to upstream commit
    context, because a preset is mounted once and shared by every session. The re-entry
    guard, signature deduplication and per-agent child mount follow the same pattern as
    `dsh-skill-mcp-panel`'s `tool-filter` (MIT-licensed); the concept is reused, not the code.
+   In DSH 0.4, tool-gate uses only the public `tools.getAll`, `tools.restrict` and `tools.guard`
+   APIs: it lifts its own restriction before reading the raw inventory, re-applies the mask before
+   dispatch, and refuses any `mcp__` call that is not for a configured, workspace-allowed,
+   session-enabled server; the guard covers direct calls, PTC nested calls and the on-demand
+   `mcp__server__load_tools` entry. ptc-mode-gate filters PTC MCP bindings from the same
+   per-agent policy, and no new Cordis service is registered for this handoff.
 
 10. **The persona documents were pruned.** Only classified tool-reference lines were removed. Delegation examples and mixed responsibility, permission, and recovery instructions were retained.
 

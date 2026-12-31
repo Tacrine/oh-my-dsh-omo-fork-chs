@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-当前工作区目标包版本：**0.7.0**。
+当前工作区目标包版本：**0.7.1**。
 
 ### Added
 
@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **八个子代理 preset 各挂一条点对点通信插件。** `omo-explore` / `omo-librarian` / `omo-oracle` / `omo-momus` / `omo-metis` / `omo-sisyphus-junior` / `omo-hephaestus` / `omo-multimodal-looker` 各新增一条 `@deepseek-ai/dsh-tool-subagent-control` 行，配置 `interrupt: false`：注册 `send_message`、`list_agents`、`wait_agent`，省掉 `interrupt_agent` schema（中断仍只允许祖先执行，而这八个 preset 没有 spawn 行、本就没有后代）。`omo-fork-chs` 与 `omo-sisyphus` 的既有挂载一字未动。
 - **新增配置语义测试 `test/subagent-control-mount.test.mjs`**（5 个 `test()` 块，已入索引）：断言 `- id: tool-subagent-control` 全文恰 10 处、八个 block 各一处且四行前导空格恰为 10/12/12/14、缩进等于同 block 的 `- id: tool-web`（`omo-multimodal-looker` 为 `- id: tool-fs`）、`omo-fork-chs` 与 `omo-sisyphus` 的非注释行无 `interrupt:` 键、八个 block 的非注释行整值不含 spawn/workflow/ralph/ask-user/planning 行与 `agent-team`。
 
+- **DSH 0.4.0-rc.2 适配（目标版本 0.7.1）。** 包版本升至 `0.7.1`，保留 DSH 0.3.x 并新增 `0.4.0-rc.2`：剩余 24 个 `@deepseek-ai/dsh-*` peer 与 `engines.dsh` 统一为 `>=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-rc.2`（含 `@deepseek-ai/cordis` 共 25 条 peer）。新增真实 0.4.0-rc.2 `ToolsService` 集成测试与 PTC 库存/binding 过滤测试。
 ### Changed
 
 - **`cordis.patch.yml` 的 preset 说明注释重写（12 行 → 18 行）。** 原文断言"其余八个的缺失即 deny 列表"与"`command-goal`/`tool-goal` 留在 host plane 对所有 preset 成立"，两句都已被现状推翻；新文本写明十个 preset 都挂同一条 messaging 行、八个以 `interrupt: false` 挂载，并说明 `command-goal`/`tool-goal` 只由主 preset 直挂、`omo-sisyphus` 经 `sisyphus-root-goal` 适配器到达。
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **放弃「persona 与 source bundle 逐字节一致」契约。** 该契约与「仓库内不得出现机器绝对路径」互斥，经确认以可移植性优先：persona 内容改由「`PERSONA_TABLE` 字节数钉 + 剪枝冻结指纹描述重建原文」两条门禁共同保证不漂移。`NOTICE.md` 的 Modification #8 与 `tools/check-package.mjs` 的两处相关注释同步改写。
 - **新增防回潮断言。** `test/machine-path-regex.test.mjs` 增加两条：`MACHINE_PATH_ALLOWLIST` 必须为空数组且尺寸常量为 0（读 `tools/check-package.mjs` 源码断言），以及带噪声上下文（URL 与相对路径夹一处装配样例）时 `MACHINE_PATH` 的匹配计数恰为 1。
 
+- **0.7.1 兼容范围、共享 patch 与 CI 矩阵。** 删除 DSH 0.4 已移除的 `@deepseek-ai/dsh-tool-ralph`、`@deepseek-ai/dsh-tool-workflow`、`@deepseek-ai/dsh-workflow-ptc` 三条 peer；共享 patch 删除两处 `workflowEngine` isolate、两个 preset 的 workflow/ralph 行（含分隔空行）与 24 处 `backgroundMode`，重钉为 1185 行 / 221 个 `- id:`（37 处 rewrite 不变），并重测 `baseline/README.md` 六个字节/行数/SHA256 值。**0.3.x 仍受支持**，但 0.7.1 的共享 patch 已删除 workflow-ptc、tool-workflow、tool-ralph 行，**0.3.x 上同样不再提供 workflow/ralph 工具**（不提供按版本条件化的 patch）。CI matrix 加入 `0.4.0-rc.2` 扩为 24 cells（6 版本 × 2 Node × 2 OS）；`check-ci-matrix`、`verify-dsh-compat` 与 compat-summary 同步为 24 断言；验证工具链 pin 更新为 `cordis-plugin-include@~1.3.0`、`cordis-plugin-loader@~1.3.0`、`@deepseek-ai/cordis@~4.3.0`。README、NOTICE #9、`check-package` 的版本/A16 常量与 `verify-patch` 文案同步。
 ### Fixed
 
 - **Sisyphus goal adapter async lifecycle.** `sessionProjections` now travels through agent-local service views; official async goal registration is awaited, rollback tracks projection/tool/command/prompt handles, and disposal/reconciliation races are serialized. Existing root authorization and synchronous 0.2.x path remain covered.
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **"Sisyphus 作为会话主代理时 `/goal` 与 goal 工具不可用"未复现，未改代码。** 任务 5 做了两项观测：(O1) 真实 `AgentPresetRegistry` 对 `omo-sisyphus` 的 roster 诊断——`sisyphus-root-goal` 行既不是 `waiting for <service>` 也不是 `never started`，`inject` 七项在 preset realm 里全部解析得到；(O2) 建模复现——会话主代理上 `eligible()` 的**全部二十条**合取项为真、`bind` 五个视图齐全，并在同一 live root 上真跑 `create_goal` → `get_goal` → `update_goal` 全链路成功（`armed` → 同 goal id → `complete`/`disarmed`，goal round driver 排入 1 条 followup），同 preset 下的 sisyphus 子代理被正确拒绝（`not admitted`）。判定为**分支 N**：本来就能用，症状另有出处。**证据边界：O2 是建模复现，不是真机观测**（`真机探针不可行`：覆盖层插入只能落在组条目上，preset 声明不是组）；因此 `lib/sisyphus-root-goal.mjs` 与 `test/sisyphus-goal-role.test.mjs` 零改动，`NOTICE.md` 未加第 12 条。真 sibling 互发与真 realm 挂载观察仍由人工 QA 兜底。
 
+- **tool-gate 改用公开 API 并覆盖 PTC/on-demand 调用。** 删除不存在的 `tools.view(...).restrictableNames`，改用 DSH 0.4 公开的 `tools.getAll`/`tools.restrict`/`tools.guard`；按 agent 撤销自身 restriction 后再采集原始库存、缓存并 fail-closed，精确前缀解析 server 名称，`guard` 覆盖直接调用、PTC 嵌套调用与 on-demand loader。`ptc-mode-gate` 通过模块内 WeakMap 共享策略/库存并过滤未授权 MCP bindings，不新增 Cordis service；保留 `run_code` 与 native/PTC 切换语义。`test/dsh040-tools-integration.test.mjs` 在真实 0.4.0-rc.2 `ToolsService` 上验证 native mask、PTC 过滤、on-demand guard 与原始库存计数。
 ### Verification
 
 - Local matrix design expands to 20 cells: five published 0.3.x prereleases × Node `24.22.3`/`26.13.1` × Ubuntu/Windows. Current sandbox blocks Node child process spawning with `EPERM`; no local runtime pass is claimed. Remote CI remains required.
@@ -43,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `baseline/README.md` 的六个数字**没有任何门禁覆盖**（门禁不读它）；本任务的等值比对是自带的检查，不是门禁。
 - `npm test` 通过（`test/machine-path-regex.test.mjs` 11/11，`test/persona-pruning.test.mjs` 15/15）；`node tools/check-package.mjs` 退出 0、`verdict: "OK"`，A6 `11 persona file(s)`、A14 `0 tolerated position(s)` / `0 stale entr(ies)`、A14-allowlist `size=0`；`node tools/verify-patch.mjs --legacy baseline/cordis.patch.yml --runtime <node_modules 绝对路径>` 报告 `IDENTICAL` 且 `yamlCompare: ok`。
 
+- **0.7.1 验证记录。** `node --test test/tool-gate.test.mjs test/ptc-mode.test.mjs test/ptc-mode-contract.test.mjs` 50 pass；带 `DSH_BIN` 的 `test/dsh040-tools-integration.test.mjs` 1 pass；`node tools/verify-dsh-compat.mjs --version 0.4.0-rc.2 --cell-id local` 证据 `status: pass`、`pass: 30`、`fail: 0`、`skip: 0` 且 `tests` 包含新集成测试；`node tools/check-ci-matrix.mjs` 报告 `cells: 24`、`expectedCells: 24`、`errors: []`；在干净 clone 中带 `OMO_UPSTREAM_LICENSE_SHA256` 运行 `node tools/check-package.mjs` 报告 `verdict: OK`、`licenseHash: ok`、`licenseHashSource: fingerprint`、A16 `1185 line(s), 221 "- id:" occurrence(s)`、A17 三个 gated module 通过；`verify-patch` 37 处 rewrite 不变。所有负例均先实际变红再还原。
 ## [0.5.1] — 2026-12-11
 
 ### Changed

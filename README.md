@@ -4,8 +4,8 @@
 [![license: SUL-1.0 (content) + MIT (packaging)](https://img.shields.io/badge/license-SUL--1.0_(content)_%2B_MIT_(packaging)-orange)](#许可)
 [![node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24.0.0-blue)](#peer-模型)
 
-`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。当前工作区包版本：**0.6.1**。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
-patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、26 条 peer 依赖。
+`oh-my-opencode` agent preset 的**简体中文非官方分支**，面向 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) 打包为可发布的 Cordis bundle。当前工作区包版本：**0.7.1**。preset id 是 `omo-fork-chs`，`order` 是 `11`；本包不改默认 preset，也不改会话选中哪一个。只有 persona 正文被翻译。
+patch 共 221 条 `- id:` 条目、1185 行，分属 10 个 preset 声明与 1 条根层（host plane）挂载；随包 11 个 persona 文件、25 条 peer 依赖（24 条 DSH peer 与 `@deepseek-ai/cordis`）。
 
 双身份：**Atlas** 是常驻指挥者，不亲自实现、验证或审查，只读计划、notepad 与证据并把工作单元委派给具名子代理；**Prometheus** 是规划 doctrine，会话进入 plan 模式（`/plan`）时身份在整个规划会话期间切换过去。
 插件 `plan-aware-persona.mjs` 占用唯一的 `deployment:persona-prefix` 槽位，每次装配时读 `plan` session projection 选文本；`planMode` service 刻意不注入，因为它在 `isolate: { planMode: true }` 的隔离 realm 内，外部注入解析不成功。
@@ -29,17 +29,17 @@ patch 共 216 条 `- id:` 条目、1206 行，分属 10 个 preset 声明与 1 �
 
 ## 安装
 
-**前置条件：DSH `>=0.3.0-alpha.1 <0.4.0-0`，Node `^22.19.0 || >=24.0.0`。** 本包只声明并验证 DSH 0.3.x；低于 0.3.0 的 DSH 不在支持范围内。
+**前置条件：DSH `>=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-rc.2`，Node `^22.19.0 || >=24.0.0`。** 本包支持 DSH 0.3.x 与 `0.4.0-rc.2`；低于 0.3.0 的 DSH 不在支持范围内。**0.3.x 仍受支持**，但 0.7.1 的共享 patch 已删除 `workflow-ptc`、`tool-workflow`、`tool-ralph` 行（DSH 0.4 已移除这些包），因此 **0.3.x 上同样不再提供 workflow/ralph 工具**；本包不提供按版本条件化的 patch。
 
 **第 1 步：把包安装进 profile。** 两步都必需，不假设 `dsh` 在 `PATH` 上；该命令在 `$DSH_HOME\profiles\<profile>\` 内跑 pnpm，写入一条 `dependencies` 记录，**不改动 `dsh.profile.bundles`**。
 
 ```powershell
-node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.0
+node "<dsh bin>" plugin --profile <profile> add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.1
 ```
 
 某 checkout 的 runtime 是 `<dsh runtime>` 时，`<dsh bin>` 即：
 ```powershell
-node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.0
+node "<dsh runtime>\@deepseek-ai\dsh\lib\bin.js" plugin --profile web add -w @tacrine_f/oh-my-dsh-omo-fork-chs@0.7.1
 ```
 
 **第 2 步：把包加入 `dsh.profile.bundles` 并重启。** 编辑 `$DSH_HOME\profiles\<profile>\package.json`：
@@ -88,7 +88,7 @@ node "<dsh bin>" --profile <profile> --dump-config
 
 ## Peer 模型
 
-patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。所有 DSH peer 统一要求 `>=0.3.0-alpha.1 <0.4.0-0`（`@deepseek-ai/cordis` 为 `^4.0.1`）。本包共声明 27 条，**没有**运行期依赖，也**没有**开发依赖。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
+patch 挂载的每个 `@deepseek-ai/*` 包都是 **`peerDependency`**，由 DSH 提供，bundle 不装自己的副本。所有 DSH peer 统一要求 `>=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-rc.2`（`@deepseek-ai/cordis` 为 `^4.0.1`）。本包共声明 25 条（24 条 DSH peer 与 `@deepseek-ai/cordis`），**没有**运行期依赖，也**没有**开发依赖。DSH 0.4 移除的 `dsh-tool-ralph`、`dsh-tool-workflow`、`dsh-workflow-ptc` 不再声明。DSH profile 的 `.npmrc` 设了 `auto-install-peers=false`，这些 peer 是**纯声明式**的：pnpm 不会去拉取，缺失的 peer 在挂载时表现为解析错误，而不是被悄悄装上。
 
 ## 验证
 
@@ -119,6 +119,8 @@ npm run port -- --src <dir holding cordis.patch.yml>
 
 `tool-gate.mjs` 从 `@deepseek-ai/dsh-mcp-client` 的 loader 条目取本部署的 MCP 清单，把每台 server 的工具默认全部 mask，再按会话逐个放行，于是每轮请求不必背上全部工具 schema。门禁从 `0.4.0` 起加入。
 
+`0.7.1` 起 `tool-gate.mjs` 使用 DSH 公开的 `tools.getAll` 与 `tools.guard`：在撤销自身 mask 后读取原始库存再重新施加 restriction；`guard` 对直接调用、PTC 嵌套调用与 on-demand 的 `mcp__<server>__load_tools` 统一按同一 workspace/enabled 策略校验，未授权、未启用或无法归属到已配置 server 的 `mcp__` 调用都 fail-closed 拒绝。
+
 **授权来自工作区。** 会话 cwd 下的 `.dsh/mcp-servers.json` 用 `allow` / `deny` 两张表，可用集合是 `discovered ∩ allow - deny`：只在 `deny` 里出现的 server＝已配置但未授权，`enable_mcp` 可解除；`allow` 与 `deny` 同时出现才是硬否决，`deny` 本身从不授权；文件缺失且 `allow` 为空、又无可从 `deny` 提升的项＝本工作区一台 server 都用不了（新工作区的默认状态）。门禁在首次 `agent/created` 时自动写入它，`deny` 收全已发现的 server；手写配置不被覆盖。
 
 **三条工具**：`list_mcp_servers`（列出 `server` / `connected` / `toolCount` / `enabled`）、`enable_mcp`、`disable_mcp`。后两者写透磁盘，`allow` 授权被后续会话继承；但 **`enabled` 是每会话内存态，新会话仍需再调 `enable_mcp`**。调工具或手改配置即时生效，无需重启 Host。
@@ -129,9 +131,9 @@ npm run port -- --src <dir holding cordis.patch.yml>
 
 安装后，Plugins → 本 bundle 详情 → Rows → `ptc-mode-controller` 会显示 **Host 原生的启用/停用开关**，全新安装默认开启。
 
-- **开启**：本包 10 个 preset 的模型顶层直接工具是 `run_code`；其余工具作为 PTC SDK binding 通过 `run_code` 调用。`workflow-ptc`、`tool-workflow`、`tool-ralph` 等现有工具按嵌套 binding 调用。
+- **开启**：本包 10 个 preset 的模型顶层直接工具是 `run_code`；其余工具作为 PTC SDK binding 通过 `run_code` 调用。DSH 0.4 已移除 workflow/ralph 工具，0.7.1 的共享 patch 已删除 `workflow-ptc`、`tool-workflow`、`tool-ralph` 行，因此 0.3.x 上同样不再提供 workflow/ralph 工具。
 - **关闭**：回到此前的原生直接工具目录，不残留 `run_code` 根选择，也不出现 `ToolRegistryUnavailableError`。
-- **持久化**：开关由 Host 写入 profile 的 `cordis.patch.yml`，不另存状态文件，不改变 `ptc-runtime.executionMode`，也不改变 Host 全局默认 Agent Preset。
+- **持久化**：开关由 Host 写入 profile 的 `cordis.patch.yml`，不另存状态文件，也不改变 Host 全局默认 Agent Preset。
 - **与其它 Shell 插件共存**：本包不安装、不依赖、不修改任何具体 Shell provider；Shell 工具由 Host 与其它插件独立管理，本包不会自动选择或提升某个 provider。
 
 ### caveman 目录与预设激活
@@ -183,8 +185,8 @@ MIT 范围上有一条界定：`tools/` 与 `test/` 是我们自己的作品、�
 ## 已知问题
 
 - **`0.1.0` 至 `0.2.2` 带同一个提示变量 bug**：这些版本的 `cordis.patch.yml` 在 persona 的 `suffix:` 写了 `{{cwd}}`，而运行时只注册 `provider` 与 `model`，组装提示词即失败 `unknown prompt variable "{{cwd}}"`；装包与 dump 都成功（dump 不做插值），故障只在开新会话时出现。`0.2.3` 修好了：suffix 改回纯文本并加静态守卫。旧版本仍可安装、尚未 deprecate（发布端本机凭据没有写权）；自救是升到 `0.2.3`，或 `dsh plugin --profile <name> remove @tacrine_f/oh-my-dsh-omo-fork-chs` 后把包名从 `dsh.profile.bundles` 删掉再重启并新开会话。`0.0.0-stage` 无对应 tag、无法以 tag 树判定，不建议安装。`0.1.0` 是本仓库首次发布，npm 上无前身。
-- **仅支持 DSH 0.3.x**：更低版本不在 manifest 兼容范围内，也不再验证其旧的 `agentPreset` 行为。
-- **0.3.x 使用官方 Include 与异步 goal 生命周期。** `0.3.0-alpha.1`、`rc.1` 至 `rc.4` 已纳入兼容范围；`0.3.0` 正式版先由 manifest contract 覆盖，发布后才记入 runtime 验证。旧的 0.1/0.2 patch 仍保留各自历史行为与限制。
+- **支持 DSH 0.3.x 与 `0.4.0-rc.2`**：低于 0.3.0 的 DSH，以及 `0.4.0-0`、`0.4.0-rc.1`、`0.4.0-rc.3`、`0.4.0`、`0.5.0-alpha.1` 均不在 manifest 兼容范围内；也不再验证其旧的 `agentPreset` 行为。`0.4.0-rc.2` 已纳入声明范围与 CI 矩阵（24 cells）。
+- **0.3.x 与 `0.4.0-rc.2` 的兼容说明。** `0.3.0-alpha.1`、`rc.1` 至 `rc.4` 与 `0.4.0-rc.2` 已纳入兼容范围；`0.3.0` 正式版先由 manifest contract 覆盖，发布后才记入 runtime 验证。旧的 0.1/0.2 patch 仍保留各自历史行为与限制。`0.4.0-rc.2` 与 0.3.x 共享同一份 patch；`0.7.1` 起共享 patch 删除 workflow/ralph 行，0.3.x 上同样不再提供这些工具。
 - **`baseline/` 证明可复现，不证明正确**：它是移植前 patch 的冻结快照，提交它是为了让往返校验到处能跑。源 patch 本身有错时，推导会忠实复现那份错误，而这里所有检查依然通过。
 - **内容正确性的既有证据不随包发布**：`omo-fork-chs-*` 证据集里 `verify-omo-fork-chs-bundle` 报告 `FAITHFUL`、`verify-omo-fork-chs-deport` 报告 `CLEAN`；这些校验器依赖只存在于移植准备机器上的目录，刻意不随包发布。
 - **内嵌的 persona 正文带有机器本地路径**：三份 persona 文档里共十行写出了本地化机器的绝对路径，违反本仓库「提交的文件不得写机器绝对路径」的规则，容忍它只是因为与源 bundle 的字节一致性是更硬的约束。受影响的行在 `tools/check-package.mjs` 里逐条列举，`NOTICE.md` 记为修改条目 8；本文档不复制那些路径，因为它也在该扫描范围内。
