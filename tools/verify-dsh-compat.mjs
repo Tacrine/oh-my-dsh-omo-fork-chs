@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 const ROOT = resolve(import.meta.dirname, '..')
 const EVIDENCE = join(ROOT, '.dsh', 'evidence', 'rc03-adaptation')
 const SCRATCH = join(ROOT, '.dsh-verify', 'scratch')
-const versions = ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']
+const versions = ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.4.0-rc.2']
 const MAX_FAILED_TESTS = 20
 const MAX_OUTPUT_TAIL_BYTES = 4096
 
@@ -136,7 +136,10 @@ if (!versions.includes(version)) {
           "process.stdout.write(JSON.stringify({ hookSpecificOutput: { additionalContext: context } }))",
         ].join('\n'))
         const env = { ...process.env, DSH_BIN: bin, DSH_TEST_CONTEXT_HOOK: hookPath, OMO_VERIFY_TMP_ROOT: SCRATCH, OMO_SCRATCH_ROOT: SCRATCH }
-        const child = spawnSync(process.execPath, ['--test', '--test-isolation=none', 'test/sisyphus-goal-role.test.mjs', 'test/first-request-context.test.mjs', 'test/real-install-verify.test.mjs'], { cwd: ROOT, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+        const testFiles = ['test/sisyphus-goal-role.test.mjs', 'test/first-request-context.test.mjs', 'test/real-install-verify.test.mjs']
+        if (version === '0.4.0-rc.2') testFiles.push('test/dsh040-tools-integration.test.mjs')
+        result.tests = testFiles
+        const child = spawnSync(process.execPath, ['--test', '--test-isolation=none', ...testFiles], { cwd: ROOT, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
         const stdout = child.stdout ?? ''
         const stderr = child.stderr ?? (child.error ? String(child.error.message) : '')
         result.output = redact(stdout)
@@ -157,7 +160,10 @@ if (!versions.includes(version)) {
           command: stdout.includes('rootCommand:true') || stdout.includes('"rootCommand":true'),
           childRejected: stdout.includes('childCommand:false') || stdout.includes('childDenied'),
         }
-        result.status = result.exitCodes.tests === 0 && result.pass > 0 && result.fail === 0 && result.skip === 0 && Object.values(result.goalCalls).every(Boolean) ? 'pass' : 'fail'
+        result.integration = version === '0.4.0-rc.2'
+          ? { file: 'test/dsh040-tools-integration.test.mjs', recorded: stdout.includes('real DSH 0.4.0-rc.2 ToolsService'), ran: result.pass > 0 }
+          : { skipped: true }
+        result.status = result.exitCodes.tests === 0 && result.pass > 0 && result.fail === 0 && result.skip === 0 && Object.values(result.goalCalls).every(Boolean) && (version !== '0.4.0-rc.2' || (result.integration.recorded && result.integration.ran)) ? 'pass' : 'fail'
         if (result.status !== 'pass') result.reason = 'runtime tests did not satisfy hard pass conditions'
         writeEvidence(version, result)
         if (result.status !== 'pass') process.exitCode = 1

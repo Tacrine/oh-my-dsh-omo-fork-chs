@@ -78,7 +78,7 @@
     "test": "node --test",
     "check": "node tools/check-package.mjs && node tools/verify-patch.mjs",
     "check:full": "node tools/verify-patch.mjs",
-    "setup:verify": "npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.2.1 @deepseek-ai/cordis-plugin-loader@~1.2.1 @deepseek-ai/cordis@~4.2.1",
+    "setup:verify": "npm install --prefix .dsh-verify --no-package-lock --legacy-peer-deps @deepseek-ai/cordis-plugin-include@~1.3.0 @deepseek-ai/cordis-plugin-loader@~1.3.0 @deepseek-ai/cordis@~4.3.0",
     "prepack": "node tools/check-package.mjs --quiet"
   },
   "engines": {
