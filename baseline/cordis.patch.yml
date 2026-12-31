@@ -190,7 +190,7 @@
                   headChars: 4096
                   tailChars: 1024
 
-          # ── delegation and workflows ────────────────────────────────────────────────
+          # ── delegation ────────────────────────────────────────────────
 
           # The `subagents` registry and its spawn/fork backends live in the HOST
           # composition: the registry is a process singleton whose cross-session queries
@@ -198,14 +198,12 @@
           # registered once. This preset contributes the delegation TOOLS, which resolve
           # that host registry.
           #
-          # `workflows` is different — nothing outside an agent reads it — so every row
-          # that reaches it shares one entry-local realm here, and a consumer left
-          # outside would resolve a host registry this preset does not populate.
+          # DSH 0.4 removed the workflow engine and its plugins, so this preset mounts
+          # no workflow rows or workflow realm; delegation tools resolve the host
+          # `subagents` registry described above.
           - id: delegation
             name: cordis:group
             group: true
-            isolate:
-              workflowEngine: true
             config:
               # `dsh-tool-subagent-control` registers the messaging, interruption AND child
               # discovery tools (`send_message`, `interrupt_agent`, `list_agents`) from one
@@ -223,14 +221,12 @@
                 config:
                   provider: fork
                   toolName: subagent_fork
-                  backgroundMode: continuable
 
               - id: tool-subagent-explore
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent_explore
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-explore
 
@@ -239,7 +235,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_librarian
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-librarian
 
@@ -248,7 +243,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_oracle
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-oracle
 
@@ -257,7 +251,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_momus
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-momus
 
@@ -266,7 +259,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_multimodal_looker
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-multimodal-looker
 
@@ -275,7 +267,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_sisyphus_junior
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-sisyphus-junior
 
@@ -284,7 +275,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_metis
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-metis
 
@@ -293,7 +283,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_hephaestus
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-hephaestus
 
@@ -304,7 +293,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_sisyphus
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-sisyphus
 
@@ -318,7 +306,6 @@
                 config:
                   provider: codex
                   toolName: subagent_codex
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
 
               - id: tool-subagent-claude-code
@@ -327,22 +314,7 @@
                 config:
                   provider: claude-code
                   toolName: subagent_claude_code
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
-
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
 
           # ── remaining model-facing rows ─────────────────────────────────────────────
 
@@ -389,8 +361,8 @@
 # `interrupt: false`, which drops the `interrupt_agent` schema they could never use:
 # interruption stays ancestor-only, and a preset with no spawn row has no descendant.
 #
-# Only two presets mount the rest of that group — the spawn rows, `workflow-ptc`,
-# `tool-workflow`, `tool-ralph`, `tool-ask-user` and `planning`/`plan-mode`: the main
+# Only two presets mount the rest of that group — the spawn rows, `tool-ask-user`
+# and `planning`/`plan-mode`: the main
 # `omo-fork-chs` preset and `omo-sisyphus`, the deep-work preset, which is the single
 # two-identity superset and can therefore create and interrupt descendants.
 # `command-goal` and `tool-goal` are mounted by the main preset alone; `omo-sisyphus`
@@ -1030,7 +1002,7 @@
               - id: tool-gate
                 name: '@local/dsh-preset-omo-fork-chs/tool-gate'
 
-          # ── delegation and workflows ────────────────────────────────────────────────
+          # ── delegation ────────────────────────────────────────────────
 
           # The `subagents` registry and its spawn/fork backends live in the HOST
           # composition: the registry is a process singleton whose cross-session queries
@@ -1038,14 +1010,12 @@
           # registered once. This preset contributes the delegation TOOLS, which resolve
           # that host registry.
           #
-          # `workflows` is different — nothing outside an agent reads it — so every row
-          # that reaches it shares one entry-local realm here, and a consumer left
-          # outside would resolve a host registry this preset does not populate.
+          # DSH 0.4 removed the workflow engine and its plugins, so this preset mounts
+          # no workflow rows or workflow realm; delegation tools resolve the host
+          # `subagents` registry described above.
           - id: delegation
             name: cordis:group
             group: true
-            isolate:
-              workflowEngine: true
             config:
               # `dsh-tool-subagent-control` registers the messaging, interruption AND child
               # discovery tools (`send_message`, `interrupt_agent`, `list_agents`) from one
@@ -1063,14 +1033,12 @@
                 config:
                   provider: fork
                   toolName: subagent_fork
-                  backgroundMode: continuable
 
               - id: tool-subagent-explore
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: spawn
                   toolName: subagent_explore
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-explore
 
@@ -1079,7 +1047,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_librarian
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-librarian
 
@@ -1088,7 +1055,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_oracle
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-oracle
 
@@ -1097,7 +1063,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_momus
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-momus
 
@@ -1106,7 +1071,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_multimodal_looker
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-multimodal-looker
 
@@ -1115,7 +1079,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_sisyphus_junior
-                  backgroundMode: continuable
                   maxDepth: 1
                   agentPreset: omo-sisyphus-junior
 
@@ -1124,7 +1087,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_metis
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-metis
 
@@ -1133,7 +1095,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_hephaestus
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-hephaestus
 
@@ -1144,7 +1105,6 @@
                 config:
                   provider: spawn
                   toolName: subagent_sisyphus
-                  backgroundMode: continuable
                   maxDepth: 3
                   agentPreset: omo-sisyphus
 
@@ -1158,7 +1118,6 @@
                 config:
                   provider: codex
                   toolName: subagent_codex
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
 
               - id: tool-subagent-claude-code
@@ -1167,22 +1126,7 @@
                 config:
                   provider: claude-code
                   toolName: subagent_claude_code
-                  backgroundMode: one-shot
                   maxDepth: provider-managed
-
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
-
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
 
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
