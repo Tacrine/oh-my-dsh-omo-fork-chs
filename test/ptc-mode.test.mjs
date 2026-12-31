@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as controller from '../ptc-mode.mjs'
-import { createPtcModeGate, PtcModeRouter } from '../ptc-mode-gate.mjs'
+import {
+  clearAgentMcpInventory,
+  clearAgentMcpPolicy,
+  createPtcModeGate,
+  getAgentMcpInventory,
+  isMcpToolAllowed,
+  PtcModeRouter,
+  setAgentMcpInventory,
+  setAgentMcpPolicy,
+} from '../ptc-mode-gate.mjs'
 import { readFileSync } from 'node:fs'
 
 function makeTools() {
@@ -85,6 +94,14 @@ class FakePtcRegistry {
 
   getAll() {
     return [...this.tools.values()]
+  }
+
+  bindings(scope) {
+    const merged = new Map(this.tools)
+    for (const registry of this.included) {
+      for (const definition of registry.getAll(scope)) merged.set(definition.name, definition)
+    }
+    return [...merged.values()]
   }
 
   declaredBy(toolStep) {
@@ -329,4 +346,145 @@ test('without a PTC runtime the router keeps the native branch and logs the reas
   assert.equal(router.usePtc, false)
   assert.deepEqual(router.getAll().map((tool) => tool.name), ['native-tool'])
   assert.match(ctx.warnings.join('\n'), /ptcRuntime unavailable/)
+})
+
+
+test('shared MCP policy fails closed and isolates per agent', () => {
+  const stranger = {}
+  assert.equal(isMcpToolAllowed(stranger, 'read'), true)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__alpha__echo'), false)
+  assert.equal(isMcpToolAllowed(undefined, 'mcp__alpha__echo'), false)
+  setAgentMcpPolicy(stranger, { allows: (name) => name === 'mcp__alpha__echo' })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__alpha__echo'), true)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__beta__echo'), false)
+  const other = {}
+  assert.equal(isMcpToolAllowed(other, 'mcp__alpha__echo'), false)
+  setAgentMcpPolicy(stranger, { allows: () => { throw new Error('boom') } })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__alpha__echo'), false)
+  setAgentMcpPolicy(stranger, { allows: () => 'yes' })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__alpha__echo'), false)
+  clearAgentMcpPolicy(stranger)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__alpha__echo'), false)
+
+  setAgentMcpInventory(stranger, ['mcp__alpha__echo'])
+  assert.deepEqual(getAgentMcpInventory(stranger), ['mcp__alpha__echo'])
+  setAgentMcpInventory(stranger, [])
+  assert.deepEqual(getAgentMcpInventory(stranger), ['mcp__alpha__echo'])
+  clearAgentMcpInventory(stranger)
+  assert.equal(getAgentMcpInventory(stranger), undefined)
+})
+
+test('inventory merges native, raw sources, and PTC bindings without duplicates', () => {
+  const native = new FakeNativeRegistry()
+  const ptc = new FakePtcRegistry({}, { name: 'run_code' })
+  const router = new PtcModeRouter(native, ptc)
+  const rawSource = {
+    get(name) {
+      return this.getAll().find((tool) => tool.name === name)
+    },
+    getAll() {
+      return [
+        { name: 'native-tool' },
+        { name: 'mcp__disabled__echo' },
+        { name: 'raw-only' },
+      ]
+    },
+  }
+  router.include(rawSource)
+  assert.equal(native.included[0], rawSource)
+  assert.notEqual(ptc.included[0], rawSource, 'PTC receives the filtered wrapper')
+  const agent = { id: 'agent-a' }
+  const names = router.inventory(agent).map((tool) => tool.name)
+  assert.deepEqual(names.slice().sort(), ['mcp__disabled__echo', 'native-tool', 'raw-only', 'run_code'])
+  assert.deepEqual(getAgentMcpInventory(agent), names)
+  assert.equal(router.getAll(agent).map((tool) => tool.name).join(','), 'native-tool')
+  assert.ok(getAgentMcpInventory(agent).includes('mcp__disabled__echo'))
+})
+
+test('inventory without a PTC backend returns only the native backend', () => {
+  const router = new PtcModeRouter(new FakeNativeRegistry(), null)
+  const agent = { id: 'agent-a' }
+  assert.deepEqual(router.inventory(agent).map((tool) => tool.name), ['native-tool'])
+  assert.deepEqual(getAgentMcpInventory(agent), ['native-tool'])
+  assert.equal(router.getAll(agent).map((tool) => tool.name).join(','), 'native-tool')
+})
+
+test('PTC bindings hide unauthorized MCP tools per agent and keep run_code visible', () => {
+  const native = new FakeNativeRegistry()
+  const ptc = new FakePtcRegistry({}, { name: 'run_code' })
+  const router = new PtcModeRouter(native, ptc)
+  router.setPtc(true)
+  router.include({
+    get(name) {
+      return this.getAll().find((tool) => tool.name === name)
+    },
+    getAll() {
+      return [
+        { name: 'mcp__alpha__echo' },
+        { name: 'mcp__beta__echo' },
+        { name: 'plain' },
+      ]
+    },
+  })
+  const first = { id: 'agent-a' }
+  const second = { id: 'agent-b' }
+  assert.equal(router.getAll(first).map((tool) => tool.name).join(','), 'run_code')
+  assert.deepEqual(ptc.bindings(first).map((tool) => tool.name).sort(), ['plain', 'run_code'])
+  assert.ok(getAgentMcpInventory(first).includes('mcp__alpha__echo'))
+  assert.ok(getAgentMcpInventory(first).includes('mcp__beta__echo'))
+  assert.ok(getAgentMcpInventory(first).includes('plain'))
+  assert.ok(getAgentMcpInventory(first).includes('run_code'))
+
+  setAgentMcpPolicy(first, { allows: (name) => name === 'mcp__alpha__echo' })
+  setAgentMcpPolicy(second, { allows: (name) => name === 'mcp__beta__echo' })
+  assert.deepEqual(ptc.bindings(first).map((tool) => tool.name).sort(), ['mcp__alpha__echo', 'plain', 'run_code'])
+  assert.deepEqual(ptc.bindings(second).map((tool) => tool.name).sort(), ['mcp__beta__echo', 'plain', 'run_code'])
+  assert.equal(router.getAll(first).map((tool) => tool.name).join(','), 'run_code')
+  clearAgentMcpPolicy(first)
+  clearAgentMcpPolicy(second)
+  clearAgentMcpInventory(first)
+  clearAgentMcpInventory(second)
+})
+
+test('setBindingFilter can only narrow PTC bindings and its disposer restores the default', () => {
+  const native = new FakeNativeRegistry()
+  const ptc = new FakePtcRegistry({}, { name: 'run_code' })
+  const router = new PtcModeRouter(native, ptc)
+  router.setPtc(true)
+  router.include({
+    get(name) {
+      return this.getAll().find((tool) => tool.name === name)
+    },
+    getAll() {
+      return [{ name: 'mcp__alpha__echo' }, { name: 'mcp__beta__echo' }, { name: 'plain' }]
+    },
+  })
+  const agent = { id: 'agent-a' }
+  setAgentMcpPolicy(agent, { allows: (name) => name === 'mcp__alpha__echo' })
+  const widen = router.setBindingFilter(() => true)
+  assert.deepEqual(ptc.bindings(agent).map((tool) => tool.name).sort(), ['mcp__alpha__echo', 'plain', 'run_code'])
+  const denyExtra = router.setBindingFilter((definition) => definition.name !== 'plain')
+  assert.deepEqual(ptc.bindings(agent).map((tool) => tool.name).sort(), ['mcp__alpha__echo', 'run_code'])
+  assert.deepEqual(ptc.bindings({ id: 'other' }).map((tool) => tool.name).sort(), ['run_code'])
+  denyExtra()
+  assert.deepEqual(ptc.bindings(agent).map((tool) => tool.name).sort(), ['mcp__alpha__echo', 'plain', 'run_code'])
+  widen()
+  assert.deepEqual(ptc.bindings(agent).map((tool) => tool.name).sort(), ['mcp__alpha__echo', 'plain', 'run_code'])
+  clearAgentMcpPolicy(agent)
+  clearAgentMcpInventory(agent)
+})
+
+test('PTC gate source exposes the shared handoff without leaking Cordis services', () => {
+  const source = readFileSync(new URL('../ptc-mode-gate.mjs', import.meta.url), 'utf8')
+  for (const name of ['setAgentMcpPolicy', 'isMcpToolAllowed', 'getAgentMcpInventory']) {
+    assert.ok(source.includes(name), 'missing export ' + name)
+  }
+  for (const forbidden of [
+    "ctx.provide('omoToolRouter'",
+    "ctx.provide('omoMcpPolicy'",
+    "ctx.isolate('omoToolRouter'",
+    "ctx.isolate('omoMcpPolicy'",
+  ]) {
+    assert.equal(source.includes(forbidden), false, 'unexpected ' + forbidden)
+  }
 })
