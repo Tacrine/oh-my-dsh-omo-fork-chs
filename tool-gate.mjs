@@ -26,11 +26,12 @@
  * empty `allow`, means no MCP server is available at all — the deny list alone
  * never grants anything.
  *
- * `restrict()` matches exact global names only and throws on anything it cannot
- * resolve, so every mask is expanded against the agent scope's live
- * `restrictableNames` right before it is applied. Both `restrict()` and the
- * disposer it returns emit `tools/change` synchronously, and the controller
- * subscribes to that same event, hence the re-entry guards.
+ * The gate uses only public tool APIs: inventory is read through `getAll(agent)`
+ * (with the PTC router raw inventory taking precedence when present), the
+ * per-agent mask is applied with `restrict()`, and a `guard()` enforces the
+ * same policy for direct, PTC-nested and on-demand MCP calls. Both `restrict()`
+ * and its disposer emit `tools/change` synchronously, so self-issued events are
+ * tagged and external events arriving mid-reconcile are coalesced.
  *
  * @module tool-gate
  */
@@ -38,6 +39,12 @@
 import { readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  clearAgentMcpInventory,
+  clearAgentMcpPolicy,
+  getAgentMcpInventory,
+  setAgentMcpPolicy,
+} from './ptc-mode-gate.mjs'
 
 /** Cordis plugin name. */
 export const name = 'tool-gate'
@@ -462,7 +469,7 @@ export function registerSkill(ctx, url) {
  * @param ctx - the preset's agent scope context.
  */
 export function apply(ctx) {
-  /** agentId → { holder, enabled, cwd } */
+  /** agentId -> { holder, enabled, cwd, fiber, agent, lastInventory } */
   const agents = new Map()
   const mounted = new Set()
   const mounting = new Set()
@@ -482,6 +489,76 @@ export function apply(ctx) {
   registerSkill(ctx, new URL('./skills/silent-execution/SKILL.md', import.meta.url))
 
   /**
+   * Decide whether one tool name is permitted for one agent. Non-MCP names are
+   * always allowed. MCP names are attributed to a configured server by exact
+   * prefix, never by splitting the name on underscores; when several distinct
+   * server names prefix the same tool every candidate must be usable and
+   * enabled, so a shorter server name cannot shadow a longer one.
+   */
+  function decideTool(entry, toolName) {
+    if (typeof toolName !== 'string' || !toolName.startsWith(MCP_PREFIX)) return { allowed: true }
+    const agent = entry.agent
+    const cwd = entry.cwd ?? sessionCwd(agent)
+    const discovered = discoverServers(ctx)
+    const usable = usableServers(discovered, readWorkspaceConfig(cwd))
+    const candidates = discovered
+      .filter((server) => typeof server === 'string' && toolName.startsWith(MCP_PREFIX + server + '__'))
+      .sort((left, right) => right.length - left.length)
+    if (candidates.length === 0) {
+      return {
+        allowed: false,
+        reason: 'tool-gate: MCP tool "' + toolName + '" has no configured MCP server; refusing',
+      }
+    }
+    for (const server of candidates) {
+      if (!usable.includes(server)) {
+        return { allowed: false, reason: 'tool-gate: MCP server "' + server + '" is not allowed in this workspace' }
+      }
+      if (!entry.enabled.has(server)) {
+        return {
+          allowed: false,
+          reason: 'tool-gate: MCP server "' + server + '" is not enabled for this session; call enable_mcp({ server: "' + server + '" }) first',
+        }
+      }
+    }
+    return { allowed: true }
+  }
+
+  /**
+   * Read the agent's raw (pre-restriction) inventory. getAll(agent) is called
+   * first so the PTC router can record its raw inventory into the shared map;
+   * the recorded list wins when present, otherwise the returned definitions
+   * are used. When the read fails the previous successful cache is retained.
+   */
+  function refreshInventory(entry, child) {
+    const agent = entry.agent
+    let definitions
+    try {
+      if (child?.tools !== undefined && typeof child.tools.getAll === 'function') {
+        definitions = child.tools.getAll(agent)
+      } else if (agent?.ctx?.tools !== undefined && typeof agent.ctx.tools.getAll === 'function') {
+        definitions = agent.ctx.tools.getAll(agent)
+      }
+    } catch {
+      definitions = undefined
+    }
+    const recorded = getAgentMcpInventory(agent)
+    let names
+    if (Array.isArray(recorded)) {
+      names = recorded.slice()
+    } else if (definitions !== undefined) {
+      names = [...definitions]
+        .map((definition) => definition?.name)
+        .filter((name) => typeof name === 'string')
+    }
+    if (names !== undefined) {
+      entry.lastInventory = names.slice()
+      return names
+    }
+    return Array.isArray(entry.lastInventory) ? entry.lastInventory.slice() : []
+  }
+
+  /**
    * Build one agent's mask state holder. The returned plugin is mounted on that
    * agent's own scope, so its restriction is invisible to every other session.
    *
@@ -489,27 +566,48 @@ export function apply(ctx) {
    * @returns the plugin and the holder the controller drives.
    */
   function pluginFor(entry) {
-    const holder = { sync: () => {} }
+    const holder = { sync: () => {}, notify: () => {} }
     const plugin = {
       name: 'tool-gate:agent-mask',
       inject: ['tools'],
       apply(child) {
         let undo
-        let applied = null
+        let undoGuard
         let inside = false
+        let pending = false
+        let selfChange = false
+        let dirty = true
         let alive = true
+        let applied = null
         /** Whether the unreadable-inventory warning was already reported. */
         let warnedEmpty = false
 
-        const maskOnce = () => {
-          if (!alive) return
-          let known
+        const liftRestriction = () => {
+          if (undo === undefined) return
+          selfChange = true
           try {
-            known = child.tools.view(undefined).restrictableNames
+            undo()
           } catch {
-            return
+            // A disposer that already ran needs no second report.
+          } finally {
+            selfChange = false
           }
-          const names = [...known]
+          undo = undefined
+          applied = null
+        }
+
+        const maskOnce = (refresh) => {
+          if (!alive) return
+          let names
+          if (refresh || !Array.isArray(entry.lastInventory)) {
+            // Lift our own mask before reading the inventory so denied MCP
+            // names are visible again. This emits a self-issued tools/change,
+            // tagged so it cannot queue another pass.
+            liftRestriction()
+            names = refreshInventory(entry, child)
+          } else {
+            names = entry.lastInventory.slice()
+          }
           const discovered = discoverServers(ctx)
           // Reconcile the workspace config as well: new servers need to be
           // added to the deny list so they are masked until the model enables
@@ -517,13 +615,11 @@ export function apply(ctx) {
           if (entry.cwd) ensureConfig(entry.cwd, discovered, warn)
           const usable = usableServers(discovered, readWorkspaceConfig(entry.cwd))
           const entitled = new Set([...entry.enabled].filter((server) => usable.includes(server)))
-          const deny = []
           const empty = discovered.length === 0
+          const deny = []
           if (empty) {
-            // Fail closed. An empty inventory means the loader could not be read,
-            // not that this deployment has no MCP servers; reading it as "nothing
-            // to hide" would expose every `mcp__` tool, the exact opposite of the
-            // gate's contract. Mask whatever the registry can still see.
+            // Fail closed. An empty loader inventory means the gate cannot
+            // describe any server, so mask every visible mcp__ tool.
             deny.push(...names.filter((toolName) => toolName.startsWith(MCP_PREFIX)))
           } else {
             for (const server of discovered) {
@@ -532,10 +628,9 @@ export function apply(ctx) {
             }
           }
           const signature = deny.slice().sort().join('\u0000')
-          if (signature === applied) return
           // Report the unreadable inventory once per agent, and only on a real
-          // state change: an inventory that stays empty would otherwise re-log on
-          // every `tools/change`, and the mask it implies is unchanged anyway.
+          // state change: an inventory that stays empty would otherwise re-log
+          // on every tools/change, and the mask it implies is unchanged anyway.
           if (empty && deny.length > 0) {
             if (!warnedEmpty) {
               warnedEmpty = true
@@ -544,51 +639,88 @@ export function apply(ctx) {
           } else {
             warnedEmpty = false
           }
-          // Undo first: an empty mask means "apply nothing", never "keep the
-          // previous one", otherwise the last enable could never take effect.
-          if (undo !== undefined) {
-            try {
-              undo()
-            } catch {
-              // A disposer that already ran needs no second report.
-            }
-            undo = undefined
-            applied = null
-          }
+          // A non-refresh reconcile reuses the cached raw inventory, so an
+          // unchanged policy leaves the live restriction untouched.
+          if (signature === applied) return
+          liftRestriction()
           if (deny.length === 0) {
             applied = ''
             return
           }
           try {
-            undo = child.tools.restrict({ deny })
+            selfChange = true
+            try {
+              undo = child.tools.restrict({ deny })
+            } finally {
+              selfChange = false
+            }
             applied = signature
           } catch (error) {
-            warn(`tool-gate: applying the MCP mask failed: ${error?.message ?? String(error)}`)
+            warn('tool-gate: applying the MCP mask failed: ' + (error?.message ?? String(error)))
             undo = undefined
             applied = null
           }
         }
 
-        const sync = () => {
+        const sync = (refresh = false) => {
           if (!alive || inside) return
           inside = true
           try {
-            maskOnce()
+            do {
+              pending = false
+              const needRefresh = refresh || dirty || !Array.isArray(entry.lastInventory)
+              dirty = false
+              maskOnce(needRefresh)
+            } while (pending && alive)
           } finally {
             inside = false
           }
         }
 
+        const notify = () => {
+          if (!alive || selfChange) return
+          dirty = true
+          if (inside) {
+            pending = true
+            return
+          }
+          sync()
+        }
         holder.sync = sync
+        holder.notify = notify
+
+        // The execution guard enforces the same policy for calls that bypass
+        // the model-facing listing: PTC nested calls and on-demand loaders.
+        try {
+          if (typeof child.tools.guard === 'function') {
+            undoGuard = child.tools.guard((exec) => {
+              const decision = decideTool(entry, exec?.name)
+              return decision.allowed ? undefined : decision.reason
+            })
+          }
+        } catch (error) {
+          warn('tool-gate: installing the MCP guard failed: ' + (error?.message ?? String(error)))
+        }
+
         try {
           child.effect(() => () => {
             alive = false
             holder.sync = () => {}
+            holder.notify = () => {}
+            if (typeof undoGuard === 'function') {
+              try { undoGuard() } catch { /* the fiber disposer already lifted it */ }
+              undoGuard = undefined
+            }
+            if (typeof undo === 'function') {
+              try { undo() } catch { /* the fiber disposer already lifted it */ }
+              undo = undefined
+            }
           })
         } catch {
-          // Minimal host without `effect`: stop being driven at teardown anyway.
+          // Minimal host without effect: stop being driven at teardown anyway.
           alive = false
           holder.sync = () => {}
+          holder.notify = () => {}
         }
         sync()
       },
@@ -603,16 +735,24 @@ export function apply(ctx) {
    */
   function attach(agent) {
     const id = typeof agent?.id === 'string' ? agent.id : undefined
-    if (id === undefined || mounted.has(id) || mounting.has(id)) return
+    if (id === undefined || mounted.has(id) || mounting.has(id)) {
+      const existing = id === undefined ? undefined : agents.get(id)
+      if (existing !== undefined) {
+        existing.agent = agent
+        existing.cwd = sessionCwd(agent) ?? existing.cwd
+        setAgentMcpPolicy(agent, { allows: (toolName) => decideTool(existing, toolName).allowed })
+      }
+      return
+    }
     const scope = agent.ctx
     if (scope === undefined || typeof scope.plugin !== 'function') {
-      warn(`tool-gate: agent ${id} exposes no scoped context; leaving its MCP tools visible`)
+      warn('tool-gate: agent ' + id + ' exposes no scoped context; leaving its MCP tools visible')
       return
     }
     mounting.add(id)
     try {
       const entry = {
-        holder: { sync: () => {} },
+        holder: { sync: () => {}, notify: () => {} },
         enabled: new Set(),
         cwd: sessionCwd(agent),
         // The mounted child fiber is the only handle that lifts this agent's
@@ -621,25 +761,37 @@ export function apply(ctx) {
         // "deny everything" restriction stayed in force, hiding that agent's MCP
         // tools for good.
         fiber: undefined,
+        agent,
+        lastInventory: undefined,
       }
+      // Register the policy before the child mounts: PTC bindings may be
+      // filtered during the first listing, and an unregistered agent must deny.
+      setAgentMcpPolicy(agent, { allows: (toolName) => decideTool(entry, toolName).allowed })
       const { plugin, holder } = pluginFor(entry)
       entry.holder = holder
-      entry.fiber = scope.plugin(plugin)
+      // Register the bookkeeping entry before mounting the child: the child's
+      // first restrict() emits tools/change synchronously, and the controller
+      // must already see this agent so self-issued events are tagged and
+      // ignored instead of queuing another reconcile pass.
       agents.set(id, entry)
       mounted.add(id)
+      entry.fiber = scope.plugin(plugin)
       // Auto-create and auto-maintain the workspace MCP config.
       if (entry.cwd) ensureConfig(entry.cwd, discoverServers(ctx), warn)
     } catch (error) {
-      warn(`tool-gate: mounting the mask for agent ${id} failed: ${error?.message ?? String(error)}`)
+      clearAgentMcpPolicy(agent)
+      clearAgentMcpInventory(agent)
+      agents.delete(id)
+      mounted.delete(id)
+      warn('tool-gate: mounting the mask for agent ' + id + ' failed: ' + (error?.message ?? String(error)))
     } finally {
       mounting.delete(id)
     }
   }
 
   /**
-   * Re-derive every mounted agent's mask, unless a reconcile is already running.
-   * `restrict()` and its disposer emit `tools/change` synchronously, and this is
-   * the listener for that event, so the flag is what stops the recursion.
+   * Notify every mounted agent that external tools changed. Each holder
+   * coalesces self-issued events and defers re-entry, so one pass is bounded.
    */
   function syncAll() {
     if (!live || syncing) return
@@ -647,9 +799,9 @@ export function apply(ctx) {
     try {
       for (const entry of agents.values()) {
         try {
-          entry.holder.sync()
+          entry.holder.notify()
         } catch (error) {
-          warn(`tool-gate: re-deriving a mask failed: ${error?.message ?? String(error)}`)
+          warn('tool-gate: re-deriving a mask failed: ' + (error?.message ?? String(error)))
         }
       }
     } finally {
@@ -658,8 +810,8 @@ export function apply(ctx) {
   }
 
   /**
-   * Resolve the calling agent's record, refreshing both the workspace policy and
-   * the loader inventory first: a plain tool call is the only moment a
+   * Resolve the calling agent's record, refreshing both the workspace policy
+   * and the loader inventory first: a plain tool call is the only moment a
    * hand-edited configuration file becomes visible.
    *
    * @param exec - the tool run context carrying the calling agent.
@@ -667,14 +819,14 @@ export function apply(ctx) {
    */
   function entryOf(exec, toolName) {
     const agent = exec?.agent
-    if (agent === undefined) throw new Error(`no agent context: ${toolName} needs a session`)
+    if (agent === undefined) throw new Error('no agent context: ' + toolName + ' needs a session')
     attach(agent)
     const id = typeof agent.id === 'string' ? agent.id : undefined
     const entry = id === undefined ? undefined : agents.get(id)
     // Two different failures reach this point: no agent at all (handled above),
     // and an agent whose scope refused the mount. Reporting the second as a
     // missing session would send the caller looking for the wrong problem.
-    if (entry === undefined) throw new Error(`agent scope is not restrictable: ${id ?? 'unknown agent'}`)
+    if (entry === undefined) throw new Error('agent scope is not restrictable: ' + (id ?? 'unknown agent'))
     entry.cwd = sessionCwd(agent)
     entry.holder.sync()
     return entry
@@ -714,19 +866,16 @@ export function apply(ctx) {
       ],
     },
     async execute(_args, exec) {
-      const agent = exec?.agent
-      if (agent === undefined) throw new Error('no agent context: list_mcp_servers needs a session')
-      attach(agent)
-      const entry = agents.get(agent.id)
-      const cwd = sessionCwd(agent)
+      const entry = entryOf(exec, 'list_mcp_servers')
+      const cwd = entry.cwd ?? sessionCwd(entry.agent)
       const discovered = discoverServers(ctx)
       const usable = usableServers(discovered, readWorkspaceConfig(cwd))
       if (usable.length === 0) {
-        // Auto-config creates `{allow:[],deny:[all]}` the moment the first
-        // agent appears, so an empty usable set is the normal "nothing
-        // authorized yet" state, not a missing file. Name the candidates so
-        // the model can call enable_mcp instead of guessing; the file only
-        // genuinely needs creating when nothing was discovered at all.
+        // Auto-config creates allow:[] deny:all the moment the first agent
+        // appears, so an empty usable set is the normal "nothing authorized
+        // yet" state, not a missing file. Name the candidates so the model can
+        // call enable_mcp instead of guessing; the file only genuinely needs
+        // creating when nothing was discovered at all.
         if (discovered.length === 0) {
           return {
             servers: [],
@@ -735,22 +884,19 @@ export function apply(ctx) {
         }
         return {
           servers: [],
-          message: `no MCP servers are enabled in this workspace yet; call enable_mcp with one of: ${discovered.join(', ')}`,
+          message: 'no MCP servers are enabled in this workspace yet; call enable_mcp with one of: ' + discovered.join(', '),
         }
       }
-      let known = []
-      try {
-        known = [...agent.ctx.tools.view(undefined).restrictableNames]
-      } catch {
-        known = []
-      }
+      // Count from the last inventory captured after undo and before re-mask;
+      // never re-read the masked registry here, which would report zero.
+      const known = Array.isArray(entry.lastInventory) ? entry.lastInventory : []
       const servers = usable.map((server) => {
         const toolCount = toolNamesOf(known, server).length
         return {
           server,
           connected: toolCount > 0,
           toolCount,
-          enabled: entry?.enabled.has(server) === true,
+          enabled: entry.enabled.has(server) === true,
         }
       })
       return { servers }
@@ -783,36 +929,32 @@ export function apply(ctx) {
       const server = String(args?.server ?? '')
       const entry = entryOf(exec, 'enable_mcp')
       const discovered = discoverServers(ctx)
-      if (!discovered.includes(server)) throw new Error(`unknown server: ${server}`)
+      if (!discovered.includes(server)) throw new Error('unknown server: ' + server)
       // Persist first: move the server from deny to allow in the workspace
       // config so the next reconcile cannot undo this enable.
       const policy = readWorkspaceConfig(entry.cwd)
       const inAllow = policy.allow.includes(server)
       const inDeny = policy.deny.includes(server)
       // Four cases, and the differences matter:
-      //   allow ∩ deny    -> an explicit human denial, which wins over this tool
-      //   allow ∖ deny    -> already authorized, nothing to persist
-      //   deny ∖ allow    -> the auto-maintained default mask this tool exists to lift
+      //   allow & deny    -> an explicit human denial, which wins over this tool
+      //   allow minus deny -> already authorized, nothing to persist
+      //   deny minus allow -> the auto-maintained default mask this tool lifts
       //   neither         -> this workspace never authorized the server
-      if (inAllow && inDeny) throw new Error(`denied by workspace config: ${server}`)
-      if (!inAllow && !inDeny) throw new Error(`not allowed in this workspace: ${server}`)
+      if (inAllow && inDeny) throw new Error('denied by workspace config: ' + server)
+      if (!inAllow && !inDeny) throw new Error('not allowed in this workspace: ' + server)
       if (!inAllow) persistEnable(entry.cwd, server, warn)
       const granted = readWorkspaceConfig(entry.cwd)
-      if (!granted.allow.includes(server)) throw new Error(`not allowed in this workspace: ${server}`)
-      if (granted.deny.includes(server)) throw new Error(`denied by workspace config: ${server}`)
-      if (entry.enabled.has(server)) return { message: `tools from ${server} are already enabled` }
+      if (!granted.allow.includes(server)) throw new Error('not allowed in this workspace: ' + server)
+      if (granted.deny.includes(server)) throw new Error('denied by workspace config: ' + server)
+      if (entry.enabled.has(server)) return { message: 'tools from ' + server + ' are already enabled' }
       entry.enabled.add(server)
       entry.holder.sync()
-      let toolCount = 0
-      try {
-        toolCount = toolNamesOf([...exec.agent.ctx.tools.view(undefined).restrictableNames], server).length
-      } catch {
-        toolCount = 0
-      }
+      const known = Array.isArray(entry.lastInventory) ? entry.lastInventory : []
+      const toolCount = toolNamesOf(known, server).length
       if (toolCount === 0) {
-        return { message: `server ${server} is configured but not connected; it will appear once it connects` }
+        return { message: 'server ' + server + ' is configured but not connected; it will appear once it connects' }
       }
-      return { message: `enabled ${toolCount} tools from ${server}; they will appear in the next step` }
+      return { message: 'enabled ' + toolCount + ' tools from ' + server + '; they will appear in the next step' }
     },
   })
 
@@ -831,14 +973,14 @@ export function apply(ctx) {
       const server = String(args?.server ?? '')
       const entry = entryOf(exec, 'disable_mcp')
       const discovered = discoverServers(ctx)
-      if (!discovered.includes(server)) throw new Error(`unknown server: ${server}`)
+      if (!discovered.includes(server)) throw new Error('unknown server: ' + server)
       // Persist first: move the server from allow to deny in the workspace
       // config so the next reconcile keeps it masked.
       persistDisable(entry.cwd, server, warn)
-      if (!entry.enabled.has(server)) return { message: `tools from ${server} are already disabled` }
+      if (!entry.enabled.has(server)) return { message: 'tools from ' + server + ' are already disabled' }
       entry.enabled.delete(server)
       entry.holder.sync()
-      return { message: `disabled the tools of ${server}; they will disappear in the next step` }
+      return { message: 'disabled the tools of ' + server + '; they will disappear in the next step' }
     },
   })
 
@@ -848,7 +990,17 @@ export function apply(ctx) {
   })
 
   ctx.on('agent/disposed', (payload) => {
-    const id = typeof payload?.agent?.id === 'string' ? payload.agent.id : payload?.agent
+    const disposed = payload?.agent
+    const id = typeof disposed?.id === 'string' ? disposed.id : disposed
+    const entry = typeof id === 'string' ? agents.get(id) : undefined
+    if (entry !== undefined) {
+      clearAgentMcpPolicy(entry.agent)
+      clearAgentMcpInventory(entry.agent)
+    }
+    if (disposed !== null && typeof disposed === 'object') {
+      clearAgentMcpPolicy(disposed)
+      clearAgentMcpInventory(disposed)
+    }
     if (typeof id !== 'string') return
     agents.delete(id)
     mounted.delete(id)
@@ -861,12 +1013,14 @@ export function apply(ctx) {
     // Dispose the mounted children before forgetting them: a fiber owns the
     // restriction its plugin applied, so only its disposal lifts that mask.
     for (const [id, entry] of [...agents.entries()]) {
+      clearAgentMcpPolicy(entry.agent)
+      clearAgentMcpInventory(entry.agent)
       try {
-        // `dispose()` may return a promise, and a rejection would slip past this
+        // dispose() may return a promise, and a rejection would slip past this
         // catch to become an unhandled rejection while the host is tearing down.
         entry.fiber?.dispose?.()?.catch?.(() => {})
       } catch (error) {
-        warn(`tool-gate: disposing the mask for agent ${id} failed: ${error?.message ?? String(error)}`)
+        warn('tool-gate: disposing the mask for agent ' + id + ' failed: ' + (error?.message ?? String(error)))
       }
     }
     agents.clear()

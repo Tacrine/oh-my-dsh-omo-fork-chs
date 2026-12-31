@@ -25,6 +25,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { scratchDir } from './helpers/scratch.mjs'
+import {
+  clearAgentMcpInventory,
+  clearAgentMcpPolicy,
+  isMcpToolAllowed,
+  setAgentMcpInventory,
+  setAgentMcpPolicy,
+} from '../ptc-mode-gate.mjs'
 
 const MODULE_URL = pathToFileURL(join(import.meta.dirname, '..', 'tool-gate.mjs')).href
 const MCP_PLUGIN = '@deepseek-ai/dsh-mcp-client'
@@ -49,23 +56,54 @@ function loaderEntries(names = ['codebase-memory-mcp']) {
  * One fake agent scope: records restrict() calls and disposer invocations, and
  * mounts child plugins immediately.
  */
-function fakeScope(registryNames = REGISTRY_NAMES) {
+function fakeScope(registryNames = REGISTRY_NAMES, hooks = {}) {
   const masks = []
   const disposals = []
+  const guards = []
+  const guardDisposals = []
+  const registry = [...registryNames]
+  const calls = { restricts: 0 }
   const scope = {
+    registry,
+    calls,
+    setRegistry(names) {
+      registry.splice(0, registry.length, ...names)
+    },
     tools: {
-      view: () => ({ restrictableNames: registryNames }),
+      getAll(_scope) {
+        return registry.map((name) => ({ name }))
+      },
       restrict({ deny }) {
+        calls.restricts += 1
+        if (hooks.maxRestricts !== undefined && calls.restricts > hooks.maxRestricts) {
+          throw new Error('restrict call limit exceeded')
+        }
         masks.push(deny.slice())
+        hooks.onRestrict?.()
+        let active = true
         return () => {
+          if (!active) return
+          active = false
           disposals.push(deny.slice())
+          hooks.onDispose?.()
+        }
+      },
+      guard(fn) {
+        guards.push(fn)
+        let active = true
+        return () => {
+          if (!active) return
+          active = false
+          const index = guards.indexOf(fn)
+          if (index >= 0) guards.splice(index, 1)
+          guardDisposals.push(fn)
         }
       },
     },
     effect: (factory) => factory(),
   }
   scope.plugin = (plugin) => plugin.apply(scope)
-  return { scope, masks, disposals }
+  return { scope, masks, disposals, guards, guardDisposals }
 }
 
 /**
@@ -95,14 +133,16 @@ function fakeHost({ entries = loaderEntries(), registryNames = REGISTRY_NAMES } 
     events.push(event)
     handlers.get(event)?.(payload)
   }
-  const makeAgent = (id, cwd) => {
-    const { scope, masks, disposals } = fakeScope(registryNames)
+  const makeAgent = (id, cwd, hooks) => {
+    const { scope, masks, disposals, guards, guardDisposals } = fakeScope(registryNames, hooks)
     const agent = {
       id,
       session: { header: cwd === undefined ? {} : { cwd } },
       ctx: scope,
       masks,
       disposals,
+      guards,
+      guardDisposals,
     }
     agents.set(id, agent)
     return agent
@@ -375,7 +415,7 @@ test('a configured but disconnected server still reports and can be enabled', as
     assert.equal(after.servers[0]?.toolCount, 0)
 
     // Once the server publishes tools, the enabled flag applies without a retry.
-    agent.ctx.tools.view = () => ({ restrictableNames: [...registry, 'mcp__codebase-memory-mcp__search_graph'] })
+    agent.ctx.registry.push('mcp__codebase-memory-mcp__search_graph')
     emit('tools/change', [])
     assert.ok(!activeMask(agent).includes('mcp__codebase-memory-mcp__search_graph'))
   } finally {
@@ -526,4 +566,180 @@ test('registerSkill reads the silent-execution name from frontmatter', async () 
   assert.equal(registered.source, 'bundled', 'the registered skill must carry source')
   assert.equal(typeof registered.description, 'string')
   assert.ok(registered.content.length > 0, 'the registered skill must carry content')
+})
+
+test('tool-gate source uses only public tool APIs and no new Cordis service', () => {
+  const source = readFileSync(new URL('../tool-gate.mjs', import.meta.url), 'utf8')
+  assert.equal(source.includes('tools.view'), false)
+  assert.equal(source.includes('restrictableNames'), false)
+  assert.equal(source.includes("ctx.provide('omoMcpPolicy'"), false)
+  assert.equal(source.includes("ctx.isolate('omoMcpPolicy'"), false)
+})
+
+test('shared policy denies unregistered agents and fails closed on bad records', () => {
+  const stranger = {}
+  assert.equal(isMcpToolAllowed(stranger, 'read'), true)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), false)
+  setAgentMcpPolicy(stranger, { allows: (name) => name === 'mcp__x__y' })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), true)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__z'), false)
+  clearAgentMcpPolicy(stranger)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), false)
+  setAgentMcpPolicy(stranger, { allows: () => { throw new Error('boom') } })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), false)
+  setAgentMcpPolicy(stranger, { allows: () => 'yes' })
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), false)
+  clearAgentMcpPolicy(stranger)
+  setAgentMcpPolicy(stranger, null)
+  assert.equal(isMcpToolAllowed(stranger, 'mcp__x__y'), false)
+})
+
+test('two agents under one controller get isolated MCP policies', async () => {
+  const mod = await import(MODULE_URL)
+  const { host, registered, emit, makeAgent } = fakeHost({
+    entries: loaderEntries(['codebase-memory-mcp']),
+  })
+  mod.apply(host)
+  const space = workspace({ allow: ['codebase-memory-mcp'] })
+  try {
+    const first = makeAgent('agent-a', space.path)
+    const second = makeAgent('agent-b', space.path)
+    emit('agent/created', { agent: first })
+    emit('agent/created', { agent: second })
+    assert.equal(isMcpToolAllowed(first, 'mcp__codebase-memory-mcp__search_graph'), false)
+    assert.equal(isMcpToolAllowed(second, 'mcp__codebase-memory-mcp__search_graph'), false)
+    await registered.get('enable_mcp').execute({ server: 'codebase-memory-mcp' }, { agent: first })
+    assert.equal(isMcpToolAllowed(first, 'mcp__codebase-memory-mcp__search_graph'), true)
+    assert.equal(isMcpToolAllowed(second, 'mcp__codebase-memory-mcp__search_graph'), false)
+    assert.equal(first.guards.length, 1)
+    assert.equal(second.guards.length, 1)
+    assert.equal(first.guards[0]({ name: 'mcp__codebase-memory-mcp__search_graph', agent: first }), undefined)
+    assert.equal(
+      second.guards[0]({ name: 'mcp__codebase-memory-mcp__search_graph', agent: second }),
+      'tool-gate: MCP server "codebase-memory-mcp" is not enabled for this session; call enable_mcp({ server: "codebase-memory-mcp" }) first',
+    )
+  } finally {
+    space.remove()
+  }
+})
+
+test('guard denies unknown, disallowed, and disabled MCP servers with exact reasons', async () => {
+  const mod = await import(MODULE_URL)
+  const { host, registered, emit, makeAgent } = fakeHost({
+    entries: loaderEntries(['codebase-memory-mcp', 'other']),
+  })
+  mod.apply(host)
+  const space = workspace({ allow: ['codebase-memory-mcp', 'other'], deny: ['other'] })
+  try {
+    const agent = makeAgent('agent-1', space.path)
+    emit('agent/created', { agent })
+    assert.equal(agent.guards.length, 1)
+    const guard = agent.guards[0]
+    assert.equal(guard({ name: 'read', agent }), undefined)
+    assert.equal(
+      guard({ name: 'mcp__ghost__x', agent }),
+      'tool-gate: MCP tool "mcp__ghost__x" has no configured MCP server; refusing',
+    )
+    assert.equal(
+      guard({ name: 'mcp__other__ping', agent }),
+      'tool-gate: MCP server "other" is not allowed in this workspace',
+    )
+    assert.equal(
+      guard({ name: 'mcp__codebase-memory-mcp__search_graph', agent }),
+      'tool-gate: MCP server "codebase-memory-mcp" is not enabled for this session; call enable_mcp({ server: "codebase-memory-mcp" }) first',
+    )
+    assert.equal(
+      guard({ name: 'mcp__codebase-memory-mcp__load_tools', agent }),
+      'tool-gate: MCP server "codebase-memory-mcp" is not enabled for this session; call enable_mcp({ server: "codebase-memory-mcp" }) first',
+    )
+    await registered.get('enable_mcp').execute({ server: 'codebase-memory-mcp' }, { agent })
+    assert.equal(guard({ name: 'mcp__codebase-memory-mcp__search_graph', agent }), undefined)
+    assert.equal(guard({ name: 'mcp__codebase-memory-mcp__load_tools', agent }), undefined)
+    assert.equal(guard({ name: 'mcp__other__ping', agent }), 'tool-gate: MCP server "other" is not allowed in this workspace')
+  } finally {
+    space.remove()
+  }
+})
+
+test('guard attributes overlapping server names by exact prefix conservatively', async () => {
+  const mod = await import(MODULE_URL)
+  const { host, registered, emit, makeAgent } = fakeHost({
+    entries: loaderEntries(['alpha', 'alpha__beta']),
+    registryNames: ['mcp__alpha__beta__tool', 'read'],
+  })
+  mod.apply(host)
+  const space = workspace({ allow: ['alpha', 'alpha__beta'] })
+  try {
+    const agent = makeAgent('agent-1', space.path)
+    emit('agent/created', { agent })
+    await registered.get('enable_mcp').execute({ server: 'alpha' }, { agent })
+    const guard = agent.guards[0]
+    assert.equal(
+      guard({ name: 'mcp__alpha__beta__tool', agent }),
+      'tool-gate: MCP server "alpha__beta" is not enabled for this session; call enable_mcp({ server: "alpha__beta" }) first',
+    )
+    await registered.get('enable_mcp').execute({ server: 'alpha__beta' }, { agent })
+    assert.equal(guard({ name: 'mcp__alpha__beta__tool', agent }), undefined)
+  } finally {
+    space.remove()
+  }
+})
+
+test('PTC-recorded raw inventory overrides getAll names and falls back when cleared', async () => {
+  const mod = await import(MODULE_URL)
+  const { host, registered, emit, makeAgent } = fakeHost({
+    entries: loaderEntries(['codebase-memory-mcp']),
+    registryNames: ['read', 'write'],
+  })
+  mod.apply(host)
+  const space = workspace({ allow: ['codebase-memory-mcp'] })
+  try {
+    const agent = makeAgent('agent-1', space.path)
+    emit('agent/created', { agent })
+    setAgentMcpInventory(agent, [
+      'mcp__codebase-memory-mcp__search_graph',
+      'mcp__codebase-memory-mcp__list_projects',
+      'mcp__codebase-memory-mcp__extra',
+    ])
+    emit('tools/change', [])
+    const listed = await registered.get('list_mcp_servers').execute({}, { agent })
+    assert.deepEqual(listed.servers, [
+      { server: 'codebase-memory-mcp', connected: true, toolCount: 3, enabled: false },
+    ])
+    clearAgentMcpInventory(agent)
+    agent.ctx.setRegistry(['read', 'write', 'mcp__codebase-memory-mcp__only'])
+    emit('tools/change', [])
+    const fallback = await registered.get('list_mcp_servers').execute({}, { agent })
+    assert.deepEqual(fallback.servers, [
+      { server: 'codebase-memory-mcp', connected: true, toolCount: 1, enabled: false },
+    ])
+  } finally {
+    space.remove()
+  }
+})
+
+test('self-issued tools/change events stay bounded and external events reconcile once', async () => {
+  const mod = await import(MODULE_URL)
+  const { host, registered, emit, makeAgent } = fakeHost({
+    entries: loaderEntries(['codebase-memory-mcp']),
+  })
+  mod.apply(host)
+  const space = workspace({ allow: ['codebase-memory-mcp'] })
+  try {
+    const agent = makeAgent('agent-1', space.path, {
+      maxRestricts: 5,
+      onRestrict: () => emit('tools/change', []),
+      onDispose: () => emit('tools/change', []),
+    })
+    emit('agent/created', { agent })
+    assert.equal(agent.ctx.calls.restricts, 1, 'self events must not queue another pass')
+    assert.deepEqual(activeMask(agent), ['mcp__codebase-memory-mcp__search_graph', 'mcp__codebase-memory-mcp__list_projects'])
+    assert.ok(agent.ctx.calls.restricts <= 6)
+    emit('tools/change', [])
+    assert.equal(agent.ctx.calls.restricts, 2, 'an external event reconciles once')
+    await registered.get('enable_mcp').execute({ server: 'codebase-memory-mcp' }, { agent })
+    assert.deepEqual(activeMask(agent), [])
+  } finally {
+    space.remove()
+  }
 })
