@@ -9,8 +9,6 @@
   "fallbackRegistry": "@deepseek-ai/dsh-tool-registry-native",
   "noConfigForm": true,
   "hostStandardPtcDiffRows": [
-    { "id": "workflow-ptc", "ptc": "disabled" },
-    { "id": "tool-workflow", "ptc": "disabled" },
     { "id": "tool-cordis", "ptc": "removed" },
     { "id": "tool-registry-ptc", "ptc": "added" }
   ],

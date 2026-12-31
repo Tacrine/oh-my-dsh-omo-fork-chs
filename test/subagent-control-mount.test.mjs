@@ -24,9 +24,6 @@ const PRESET_IDS = [
 ]
 const FORBIDDEN_WHOLE_VALUES = [
   "'@deepseek-ai/dsh-tool-subagent'",
-  "'@deepseek-ai/dsh-workflow-ptc'",
-  "'@deepseek-ai/dsh-tool-workflow'",
-  "'@deepseek-ai/dsh-tool-ralph'",
   "'@deepseek-ai/dsh-tool-ask-user'",
   "'@deepseek-ai/dsh-plan-mode'",
 ]

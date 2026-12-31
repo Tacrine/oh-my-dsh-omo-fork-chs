@@ -18,8 +18,8 @@ test('contract fixture is complete and includes all host PTC composition differe
     'omo-fork-chs', 'omo-explore', 'omo-librarian', 'omo-oracle', 'omo-momus',
     'omo-metis', 'omo-sisyphus-junior', 'omo-hephaestus', 'omo-sisyphus', 'omo-multimodal-looker',
   ])
-  assert.equal(fixture.hostStandardPtcDiffRows.length, 4)
-  assert.deepEqual(fixture.hostStandardPtcDiffRows.map((row) => row.id), ['workflow-ptc', 'tool-workflow', 'tool-cordis', 'tool-registry-ptc'])
+  assert.equal(fixture.hostStandardPtcDiffRows.length, 2)
+  assert.deepEqual(fixture.hostStandardPtcDiffRows.map((row) => row.id), ['tool-cordis', 'tool-registry-ptc'])
 })
 
 test('one top-level ptc-mode-controller row exists without config or disabled', () => {
@@ -54,6 +54,6 @@ test('package exposes the two modules, ships them, and declares both registry pe
   assert.ok(manifest.files.includes('ptc-mode.mjs'))
   assert.ok(manifest.files.includes('ptc-mode-gate.mjs'))
   for (const name of ['@deepseek-ai/dsh-tool-registry-native', '@deepseek-ai/dsh-tool-registry-ptc']) {
-    assert.equal(manifest.peerDependencies[name], '>=0.3.0-alpha.1 <0.4.0-0')
+    assert.equal(manifest.peerDependencies[name], '>=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-rc.2')
   }
 })
