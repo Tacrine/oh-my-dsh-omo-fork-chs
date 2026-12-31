@@ -126,7 +126,7 @@ async function loadRuntimeModules(runtime) {
   } catch (cause) {
     throw new Error(
       `cannot import parseEntryYaml from @deepseek-ai/cordis-plugin-include at ${runtime}: ${cause.message}. ` +
-        'Pass --runtime <absolute node_modules> that contains the 0.3.x Include package.',
+        'Pass --runtime <absolute node_modules> that contains the 0.4.x Include package.',
     )
   }
 }

@@ -73,7 +73,7 @@ import { pathToFileURL } from 'node:url'
 /** The package identity this repository is expected to publish under. */
 const EXPECTED = {
   name: '@tacrine_f/oh-my-dsh-omo-fork-chs',
-  version: '0.7.0',
+  version: '0.7.1',
   license: 'SEE LICENSE IN NOTICE.md',
 }
 
@@ -986,9 +986,9 @@ function main() {
 
   // A16: the patch's shape, counted as substrings because the rows are indented.
   const patchLines = patchText.split('\n').length - (patchText.endsWith('\n') ? 1 : 0)
-  if (patchLines !== 1241) fail('A16', PATCH, `has ${patchLines} lines, expected 1241`)
+  if (patchLines !== 1185) fail('A16', PATCH, `has ${patchLines} lines, expected 1185`)
   const idRows = countOf(patchText, '- id:')
-  if (idRows !== 227) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 227 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
+  if (idRows !== 221) fail('A16', PATCH, `has ${idRows} "- id:" occurrences, expected 221 (counted as a substring: the rows are indented, so an anchored pattern reports 0)`)
   record('A16', PATCH, `${patchLines} line(s), ${idRows} "- id:" occurrence(s)`)
 
   // A17: the three modules the package copies out of this repository, pinned by

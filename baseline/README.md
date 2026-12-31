@@ -12,12 +12,12 @@ that this fork vendors from. It was captured by reversing the three port rewrite
 and applies the inverse of the rules in `tools/lib/rewrites.mjs`.
 
 - Source: the repository's own `cordis.patch.yml` (the published agentPreset form)
-- Source byte count: 56668
-- Source line count: 1241
-- Source SHA256: `1D774A0882482421913EAAA8483D5DBC91FAEA9CDD910EC60B2F28EFFFE34472`
+- Source byte count: 54479
+- Source line count: 1185
+- Source SHA256: `B6E00D1DFB9ABE3BE33D8DDA3EAEEF8CFA97CCBF85719F6E456534E4F4F26B83`
 
-The baseline file in this directory is the **pre-port** form: 55781 bytes, 1241 lines,
-SHA256 `9F2B8371F5D8BAF4F10408290747687987D6BA50339569F57F0ACA04BEDD1208`. It differs from the
+The baseline file in this directory is the **pre-port** form: 53592 bytes, 1185 lines,
+SHA256 `6A21F1827C30FB847DE7B8DC2F3F0EE557EE090178A78396A72776A06539FC35`. It differs from the
 source because the three port rewrites transform the package reference and persona-file paths.
 Re-applying those rewrites (`node tools/port-patch.mjs --src baseline`) reproduces the published
 patch byte for byte, which is what the verification chain proves.
